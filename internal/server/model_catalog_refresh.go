@@ -82,7 +82,8 @@ func (s *Server) refreshModelCatalogs(c *gin.Context) {
 func (r catalogDiscovery) matches(row config.Provider) bool {
 	return row.Listed() && row.BaseURL == r.before.BaseURL && row.APIKey == r.before.APIKey &&
 		row.Model == r.before.Model && slices.Equal(row.Catalog, r.before.Catalog) &&
-		maps.Equal(row.ModelContext, r.before.ModelContext)
+		maps.Equal(row.ModelContext, r.before.ModelContext) &&
+		maps.Equal(row.ModelThinkingOff, r.before.ModelThinkingOff)
 }
 
 func (r catalogDiscovery) apply(row *config.Provider) bool {
@@ -95,9 +96,15 @@ func (r catalogDiscovery) apply(row *config.Provider) bool {
 		windows = make(map[string]int, len(r.catalog.Windows))
 	}
 	maps.Copy(windows, r.catalog.Windows)
-	if model == row.Model && slices.Equal(row.Catalog, r.catalog.Names) && maps.Equal(row.ModelContext, windows) {
+	thinkingOff := maps.Clone(row.ModelThinkingOff)
+	if thinkingOff == nil && len(r.catalog.ThinkingOff) > 0 {
+		thinkingOff = make(map[string]bool, len(r.catalog.ThinkingOff))
+	}
+	maps.Copy(thinkingOff, r.catalog.ThinkingOff)
+	if model == row.Model && slices.Equal(row.Catalog, r.catalog.Names) &&
+		maps.Equal(row.ModelContext, windows) && maps.Equal(row.ModelThinkingOff, thinkingOff) {
 		return false
 	}
-	row.Model, row.Catalog, row.ModelContext = model, r.catalog.Names, windows
+	row.Model, row.Catalog, row.ModelContext, row.ModelThinkingOff = model, r.catalog.Names, windows, thinkingOff
 	return true
 }

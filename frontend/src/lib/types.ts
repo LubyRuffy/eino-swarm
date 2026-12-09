@@ -394,6 +394,8 @@ export interface ModelInfo {
   default_follows_setting?: boolean
   /** Token limit for this name. 0 means the endpoint never said. */
   context_window?: number
+  /** Catalog claim for Thinking off. Absent means unknown; false hides it. */
+  supports_thinking_off?: boolean
   /** `account` is the signed-in server's catalog; `provider` is the user's
    *  own endpoint. The list already puts the account first. */
   source?: ModelSource

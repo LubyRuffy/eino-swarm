@@ -70,9 +70,23 @@ type Info struct {
 	DefaultFollowsSetting bool `json:"default_follows_setting,omitempty"`
 	// ContextWindow is this name's token limit, or 0 when nobody has said.
 	ContextWindow int `json:"context_window"`
+	// SupportsThinkingOff is set when the catalog said whether Thinking off
+	// works for this name. Nil means unknown; false hides the control.
+	SupportsThinkingOff *bool `json:"supports_thinking_off,omitempty"`
 	// Source is SourceAccount for the signed-in server's models and
 	// SourceProvider for the user's own endpoints.
 	Source string `json:"source"`
+}
+
+// ThinkingOffPointer is nil when the catalog never said; otherwise it points
+// at whether Thinking off is allowed for that model name.
+func ThinkingOffPointer(known map[string]bool, name string) *bool {
+	supported, ok := known[name]
+	if !ok {
+		return nil
+	}
+	value := supported
+	return &value
 }
 
 // ChoiceID is the composer's selection key: provider plus model. A tab
@@ -379,6 +393,7 @@ func listModels(cfg *config.Config, mock bool) []Info {
 				Default:               isDefault,
 				DefaultFollowsSetting: isDefault,
 				ContextWindow:         p.WindowFor(prov.ID, name),
+				SupportsThinkingOff:   ThinkingOffPointer(prov.ModelThinkingOff, name),
 				Source:                SourceProvider,
 			})
 		}

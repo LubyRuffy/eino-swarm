@@ -15,6 +15,7 @@ import {
 import { CompletionReader } from "@/components/app/completion-reader"
 import { Composer } from "@/components/app/composer"
 import { displayedModel, rememberedCatalogModel } from "@/lib/models"
+import { thinkingLevelAllowed, thinkingLevelsForModel } from "@/lib/thinking-levels"
 import { DeleteProjectDialog } from "@/components/app/delete-project-dialog"
 import { EmptyState } from "@/components/app/empty-state"
 import { ExternalSkillsDialog } from "@/components/app/external-skills-dialog"
@@ -887,6 +888,21 @@ function AppComposer({
   const implementPlan = useApp((s) => s.implementPlan)
   const leavePlan = useApp((s) => s.leavePlan)
   const awaitingAnswer = useApp((s) => Boolean(s.status.awaiting_answer))
+  const providerId = thread?.provider_id || meta?.default_provider
+  const modelName = thread?.model
+  const supportsThinkingOff = models.find(
+    (row) => row.provider_id === providerId && row.model === modelName,
+  )?.supports_thinking_off
+  const allReasoningLevels = meta?.reasoning_levels
+  const reasoningLevels = thinkingLevelsForModel(allReasoningLevels ?? [], supportsThinkingOff)
+  const reasoning = thread?.reasoning_effort ?? ""
+  useEffect(() => {
+    if (!thread?.id) return
+    if (thinkingLevelAllowed(reasoning, allReasoningLevels ?? [], supportsThinkingOff)) return
+    void api.patchThread(thread.id, { reasoning_effort: "" })
+      .then(() => refreshThreads())
+      .catch((err: unknown) => useApp.getState().setError(String(err)))
+  }, [thread?.id, reasoning, supportsThinkingOff, allReasoningLevels, refreshThreads])
   return (
     <Composer
       draftKey={composerDraftKey(activeId, projectId)}
@@ -894,18 +910,18 @@ function AppComposer({
       running={running}
       compressing={compressing}
       models={models}
-      provider={thread?.provider_id || meta?.default_provider}
-      model={thread?.model}
-      onModelChange={(providerId, name) => {
+      provider={providerId}
+      model={modelName}
+      onModelChange={(nextProviderId, name) => {
         void (async () => {
           const id = activeId ?? (await newThread(projectId, composerDraftKey(activeId, projectId)))
           if (!id) return
-          await api.patchThread(id, { provider_id: providerId, model: name })
+          await api.patchThread(id, { provider_id: nextProviderId, model: name })
           await refreshThreads()
         })()
       }}
-      reasoning={thread?.reasoning_effort ?? ""}
-      reasoningLevels={meta?.reasoning_levels ?? []}
+      reasoning={reasoning}
+      reasoningLevels={reasoningLevels}
       onReasoningChange={(level) => {
         void (async () => {
           const id = activeId ?? await newThread(projectId, composerDraftKey(activeId, projectId))

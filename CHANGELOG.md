@@ -20,6 +20,10 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Changed
 
+- The thinking-level picker hides Thinking off when the selected model's catalog
+  advertises that thinking cannot be turned off (`supports_thinking_off: false`
+  from `reasoning.mandatory` / `supported_efforts`). A saved off choice is cleared
+  for that model. (`F-130`, `C-009`, Issue #218)
 - Settings uses one content column, grouping rhythm and control alignment across
   every category, with section glyphs beside the existing text names. Optional AI
   features switch inline; voice input and read aloud expand in place and stay on

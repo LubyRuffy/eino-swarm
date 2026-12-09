@@ -67,7 +67,7 @@ func discoverModelViews(ctx context.Context, eng *engine.Engine) ([]ModelView, e
 				results[i] = append(results[i], ModelView{
 					ProviderID: p.ID, ProviderLabel: p.GroupName(), Model: name,
 					Default: name == strings.TrimSpace(p.Model), DefaultFollowsSetting: name == strings.TrimSpace(p.Model) && strings.TrimSpace(p.Model) != "",
-					Ready: true,
+					Ready: true, SupportsThinkingOff: provider.ThinkingOffPointer(cat.ThinkingOff, name),
 				})
 			}
 		}()
@@ -98,6 +98,7 @@ func accountModelViews(eng *engine.Engine) []ModelView {
 			CatalogGroup: info.CatalogGroup,
 			ProviderID:   info.ProviderID, ProviderLabel: info.ProviderLabel, Model: info.Model,
 			Default: info.Default, DefaultFollowsSetting: info.DefaultFollowsSetting, Ready: info.Ready,
+			SupportsThinkingOff: info.SupportsThinkingOff,
 		})
 	}
 	return out

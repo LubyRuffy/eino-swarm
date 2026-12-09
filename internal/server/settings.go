@@ -496,6 +496,9 @@ func (s *Server) putSettings(c *gin.Context) {
 				if p.ModelContext != nil {
 					modelCtx = *p.ModelContext
 				}
+				// Thinking-off capability comes from catalog refresh, not the
+				// Settings form. Keep the last known map across an ordinary save.
+				thinkingOff := prev.ModelThinkingOff
 				enabled := prev.Enabled
 				if p.Enabled != nil {
 					enabled = listedFlag(*p.Enabled)
@@ -513,6 +516,7 @@ func (s *Server) putSettings(c *gin.Context) {
 					FirstByteTimeoutSeconds: firstByte,
 					ContextWindow:           window,
 					ModelContext:            modelCtx,
+					ModelThinkingOff:        thinkingOff,
 					Enabled:                 enabled,
 				})
 			}

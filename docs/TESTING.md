@@ -8198,6 +8198,8 @@ Several things are tested here, some as pure logic and some in jsdom:
   Process key (`keyCode` 229), a live `isComposing` flag, or composition that
   ended in this frame (WebKit fires compositionend *before* the confirming
   Enter) must not send; leftover Latin staying as typed is the point.
+- **`src/lib/thinking-levels.ts`**: catalog `supports_thinking_off: false`
+  removes Thinking off from the offered levels; unknown/true keep it.
 - **`src/components/app/composer.tsx`**, rendered in jsdom: the thinking-level
   menu labels the empty default as "Default" and a set level by name, and it is
   absent when the server offers no levels, so an older server never draws a

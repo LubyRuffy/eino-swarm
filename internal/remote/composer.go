@@ -73,6 +73,7 @@ func modelViews(eng *engine.Engine) []ModelView {
 			Default:               info.Default,
 			DefaultFollowsSetting: info.DefaultFollowsSetting,
 			Ready:                 info.Ready,
+			SupportsThinkingOff:   info.SupportsThinkingOff,
 			Locked:                eng.Providers().OfficialOnly() || (info.Capabilities != nil && !info.Capabilities.Capabilities["conversation"].Configurable),
 		})
 	}

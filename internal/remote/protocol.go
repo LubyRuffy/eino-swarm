@@ -373,6 +373,9 @@ type ModelView struct {
 	// Ready is false when the name is a saved default the catalog no longer
 	// lists. The phone keeps it on the button instead of substituting another.
 	Ready bool `json:"ready"`
+	// SupportsThinkingOff is set when the catalog said whether Thinking off
+	// works for this name. Nil means unknown; false hides the control.
+	SupportsThinkingOff *bool `json:"supports_thinking_off,omitempty"`
 	// Locked is set on the only row while official presentation hides the list.
 	Locked bool `json:"locked,omitempty"`
 }

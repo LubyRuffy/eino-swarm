@@ -71,6 +71,16 @@ describe("Composer thinking level", () => {
     expect(screen.queryByLabelText("Thinking level")).toBeNull()
   })
 
+  // Catalog metadata that forbids Thinking off must not leave a choice that
+  // always fails on send. The App filters levels before they reach here.
+  it("does not offer Thinking off when that level is absent", async () => {
+    const user = userEvent.setup()
+    renderComposer({ reasoningLevels: ["low", "medium", "high"] })
+    await user.click(screen.getByLabelText("Thinking level"))
+    expect(screen.queryByRole("menuitemradio", { name: "Thinking off" })).toBeNull()
+    expect(screen.getByRole("menuitemradio", { name: "Low thinking" })).toBeVisible()
+  })
+
   // The tools menu and this list both open over the composer. One has to
   // close before the other paints, or the two panels cover each other.
   it("closes the tools menu when thinking opens, and the reverse", async () => {

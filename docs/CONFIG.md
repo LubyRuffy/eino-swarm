@@ -104,6 +104,8 @@ models:
           first_byte_timeout_seconds: 30
           context_window: 0
           model_context: {}
+          # model_thinking_off is filled by catalog refresh when the listing
+          # advertised Thinking-off support; missing names stay unknown.
           # enabled omitted means on. enabled: false hides it from the composer.
 swarm:
     max_concurrent: 6
@@ -287,6 +289,7 @@ Responses API uses its separate reasoning events and output items. See
 | `timeout_seconds` | how long a stream may stay silent after it has started. Default `300`. A thinking model that is still producing tokens is not killed. This does not change the first-byte wait. Compact (`/compact` and auto-compact) and the memory review (post-turn and catalog tidy) use this same idle clock — there is no separate swarm compact timeout. The review streams, so its first-byte wait concerns the start of that stream, not the finished JSON body. An identified stream-idle timeout in a PC sub-agent failure opens the matching local Agent control in Settings → Swarm. |
 | `context_window` | fallback token limit for **names that have no row of their own**. `0` means unknown: the composer ring then shows a count (not a fake 0%) and a saturating arc scaled by `swarm.context_char_budget`. Never invented from a model name. Do not put one model's limit here — that would pin every other name on the endpoint to the same number. |
 | `model_context` | per-name windows. Settings lists one field per catalog name; **Discover models** fills a value when the listing included `context_length` / `max_model_len` / `context_window` / `max_context_length` / `max_input_tokens` / `n_ctx` / `max_seq_len`, including one nesting under `top_provider` / `meta` / `limits` / `parameters`. Empty for endpoints that only return names. Output caps are not copied. |
+| `model_thinking_off` | per-name Thinking-off support from the last catalog that advertised it. A catalog `reasoning.mandatory: true` or an effort list without `none` stores `false`; an effort list that includes `none` stores `true`. Missing names stay unknown. Settings saves keep the last map; catalog refresh updates it. Account/Gateway catalogs keep the same claim in memory on `supports_thinking_off`. |
 
 Existing configuration files need no migration: an omitted first-byte wait uses
 30 seconds. Previously, a `timeout_seconds` below 30 also shortened the

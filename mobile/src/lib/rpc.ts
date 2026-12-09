@@ -204,6 +204,8 @@ export type ModelChoice = {
   default?: boolean
   default_follows_setting?: boolean
   ready?: boolean
+  /** Catalog claim for Thinking off. Absent means unknown; false hides it. */
+  supports_thinking_off?: boolean
   /** The only row while official presentation hides the list. */
   locked?: boolean
 }

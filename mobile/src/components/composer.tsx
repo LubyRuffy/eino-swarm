@@ -26,6 +26,7 @@ import { DeliveryMenu } from "./delivery-menu"
 import { ModelPicker, ThinkingPicker, thinkingLabel } from "./model-picker"
 import { SpeechCapture, type SpeechCapturePhase } from "./speech-capture"
 import { insertSpeechText } from "../../../frontend/src/lib/speech-text"
+import { thinkingLevelAllowed, thinkingLevelsForModel } from "../../../frontend/src/lib/thinking-levels"
 
 const noModels: ModelChoice[] = []
 const noLevels: string[] = []
@@ -139,7 +140,11 @@ export function Composer({
     : hasQuotes && (command?.id === "goal" || command?.id === "plan")
   const showStop = Boolean(onStop && stopLabel)
   const showSubmit = !capturingSpeech && (!showStop || (hasDraft && !disabled && !pending))
-  const showThinking = reasoningLevels.length > 0
+  const supportsThinkingOff = models.find(
+    (row) => row.provider_id === pick.providerId && row.model === pick.model,
+  )?.supports_thinking_off
+  const offeredLevels = thinkingLevelsForModel(reasoningLevels, supportsThinkingOff)
+  const showThinking = offeredLevels.length > 0
   const expanded = !capturingSpeech && (editing || Boolean(picker))
   const followKeyboard = editing && !picker && !capturingSpeech
   const groupActions = expanded && speechPhase === "idle"
@@ -180,8 +185,12 @@ export function Composer({
     if (!explicitPick.current) setPick((current) => chosen(models, providerId, model, current))
   }, [models, providerId, model])
   useEffect(() => {
-    setLevel(reasoning)
-  }, [reasoning])
+    setLevel(thinkingLevelAllowed(reasoning, reasoningLevels, supportsThinkingOff) ? reasoning : "")
+  }, [reasoning, reasoningLevels, supportsThinkingOff])
+  useEffect(() => {
+    if (thinkingLevelAllowed(level, reasoningLevels, supportsThinkingOff)) return
+    setLevel("")
+  }, [level, reasoningLevels, supportsThinkingOff])
 
   useLayoutEffect(() => {
     if (!editing) return
@@ -329,9 +338,13 @@ export function Composer({
 
   const tune = (next: { providerId: string; model: string; reasoning: string }) => {
     explicitPick.current = true
+    const nextSupport = models.find(
+      (row) => row.provider_id === next.providerId && row.model === next.model,
+    )?.supports_thinking_off
+    const nextLevel = thinkingLevelAllowed(next.reasoning, reasoningLevels, nextSupport) ? next.reasoning : ""
     setPick({ providerId: next.providerId, model: next.model })
-    setLevel(next.reasoning)
-    onTune?.(next)
+    setLevel(nextLevel)
+    onTune?.({ ...next, reasoning: nextLevel })
   }
 
   const closePicker = () => {
@@ -623,7 +636,7 @@ export function Composer({
         />
       ) : null}
       {picker === "thinking" && showThinking ? (
-        <ThinkingPicker levels={reasoningLevels} value={level}
+        <ThinkingPicker levels={offeredLevels} value={level}
           onSelect={(next) => {
             tune({ providerId: pick.providerId, model: pick.model, reasoning: next })
             closePicker()

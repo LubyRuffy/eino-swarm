@@ -189,10 +189,12 @@ and refreshes only enabled endpoints. To check an endpoint while it is off,
 open its settings and click **Discover models**. A
 thinking-level menu applies from the next turn. **Default thinking** follows
 the configured default. **Thinking off** explicitly asks the same model to
-answer without reasoning. Low, Medium and High select a reasoning level.
-If the endpoint rejects the setting or still returns reasoning, the turn
-reports an error. GLM-5.3 and GLM-5.3-Flash require thinking. A thought that is
-still streaming is not cut off by the request timeout.
+answer without reasoning when the model catalog allows it. Low, Medium and High
+select a reasoning level. When a catalog card marks thinking mandatory or lists
+effort levels without `none`, the picker hides Thinking off for that model and
+clears a saved off choice. If the endpoint still rejects the setting or returns
+reasoning, the turn reports an error. A thought that is still streaming is not
+cut off by the request timeout.
 
 Open **Settings → Swarm → Model request timeouts** to adjust how long this
 computer waits for a model. **First-byte timeout** controls the wait for the

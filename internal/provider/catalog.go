@@ -23,10 +23,13 @@ const (
 // /models responses have no window; those leave Windows empty rather than
 // inventing one from the name. Types holds a non-empty model_type when the
 // server sent one. A missing entry is unclassified, not a guess from the name.
+// ThinkingOff records whether Thinking off is allowed when the catalog said
+// so; a missing name is unknown, never invented from the model id.
 type Catalog struct {
-	Names   []string
-	Windows map[string]int
-	Types   map[string]string
+	Names       []string
+	Windows     map[string]int
+	Types       map[string]string
+	ThinkingOff map[string]bool
 }
 
 // Conversational keeps chat rows and rows the server never classified.
@@ -45,6 +48,12 @@ func (c Catalog) Conversational() Catalog {
 				out.Windows = map[string]int{}
 			}
 			out.Windows[name] = n
+		}
+		if supported, ok := c.ThinkingOff[name]; ok {
+			if out.ThinkingOff == nil {
+				out.ThinkingOff = map[string]bool{}
+			}
+			out.ThinkingOff[name] = supported
 		}
 	}
 	if out.Names == nil {
@@ -130,7 +139,8 @@ func discoverTimeout(p config.Provider) time.Duration {
 // name; a handful of common window keys are copied when present, including
 // one level of nested objects some vendors wrap them in. model_type, when
 // present, decides whether the name can be offered for a conversation.
-// Other extra keys are ignored so a vendor's metadata cannot break discovery.
+// Reasoning capability fields decide Thinking off when present; other extra
+// keys are ignored so a vendor's metadata cannot break discovery.
 func parseModelCatalog(raw []byte) (Catalog, error) {
 	var list struct {
 		Data []json.RawMessage `json:"data"`
@@ -141,7 +151,7 @@ func parseModelCatalog(raw []byte) (Catalog, error) {
 	cat := Catalog{Names: make([]string, 0, len(list.Data))}
 	seen := map[string]bool{}
 	for _, row := range list.Data {
-		id, window, kind := catalogRow(row)
+		id, window, kind, thinkingOff, thinkingKnown := catalogRow(row)
 		if id == "" || seen[id] {
 			continue
 		}
@@ -160,27 +170,77 @@ func parseModelCatalog(raw []byte) (Catalog, error) {
 			}
 			cat.Windows[id] = window
 		}
+		if thinkingKnown {
+			if cat.ThinkingOff == nil {
+				cat.ThinkingOff = map[string]bool{}
+			}
+			cat.ThinkingOff[id] = thinkingOff
+		}
 	}
 	return cat, nil
 }
 
-func catalogRow(raw json.RawMessage) (string, int, string) {
+func catalogRow(raw json.RawMessage) (string, int, string, bool, bool) {
 	var head struct {
 		ID        string `json:"id"`
 		ModelType string `json:"model_type"`
 	}
 	if err := json.Unmarshal(raw, &head); err != nil {
-		return "", 0, ""
+		return "", 0, "", false, false
 	}
 	id := strings.TrimSpace(head.ID)
 	if id == "" {
-		return "", 0, ""
+		return "", 0, "", false, false
 	}
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &obj); err != nil {
-		return id, 0, strings.TrimSpace(head.ModelType)
+		return id, 0, strings.TrimSpace(head.ModelType), false, false
 	}
-	return id, windowFromObject(obj, 0), strings.TrimSpace(head.ModelType)
+	thinkingOff, thinkingKnown := thinkingOffFromObject(obj)
+	return id, windowFromObject(obj, 0), strings.TrimSpace(head.ModelType), thinkingOff, thinkingKnown
+}
+
+// thinkingOffFromObject reads OpenRouter-style reasoning cards and a top-level
+// supported_efforts list. A mandatory card, or an effort list that omits none,
+// forbids Thinking off. An effort list that includes none allows it. Missing
+// fields stay unknown so a name alone never invents a capability.
+func thinkingOffFromObject(obj map[string]json.RawMessage) (supported bool, known bool) {
+	if raw, ok := obj["reasoning"]; ok && len(raw) > 0 && string(raw) != "null" {
+		var card struct {
+			Mandatory        *bool    `json:"mandatory"`
+			SupportedEfforts []string `json:"supported_efforts"`
+			Supported        *bool    `json:"supported"`
+			Control          string   `json:"control"`
+			DefaultEnabled   *bool    `json:"default_enabled"`
+		}
+		if json.Unmarshal(raw, &card) == nil {
+			if card.Mandatory != nil && *card.Mandatory {
+				return false, true
+			}
+			if supported, known := thinkingOffFromEfforts(card.SupportedEfforts); known {
+				return supported, true
+			}
+		}
+	}
+	if raw, ok := obj["supported_efforts"]; ok {
+		var efforts []string
+		if json.Unmarshal(raw, &efforts) == nil {
+			return thinkingOffFromEfforts(efforts)
+		}
+	}
+	return false, false
+}
+
+func thinkingOffFromEfforts(efforts []string) (supported bool, known bool) {
+	if len(efforts) == 0 {
+		return false, false
+	}
+	for _, effort := range efforts {
+		if config.NormalizeReasoning(effort) == config.ReasoningNone {
+			return true, true
+		}
+	}
+	return false, true
 }
 
 // conversationalModelType is the server's admin classification for a catalog

@@ -841,7 +841,7 @@ conversation can still select it, and a turn already on it keeps running.
 {"models": [{
   "id": "default\talpha", "provider_id": "default", "provider_label": "Main",
   "label": "alpha", "model": "alpha", "ready": true, "default": true,
-  "context_window": 128000, "source": "provider"
+  "context_window": 128000, "supports_thinking_off": false, "source": "provider"
 }],
  "default": "default", "mock": false}
 ```
@@ -891,7 +891,12 @@ marks its exact provider and model. `default` at the top level is the same
 default **provider** id as `/api/meta.default_provider`. `context_window` is that name's
 token limit: a discovered per-name value, else the provider fallback, else `0`
 (unknown — the meter then shows a count without a percentage). Offline (`--mock`)
-reports a simulated window so the ring still moves.
+reports a simulated window so the ring still moves. `supports_thinking_off` is
+present only when the catalog advertised Thinking-off support for that name:
+`false` when `reasoning.mandatory` is true or `supported_efforts` omits `none`,
+`true` when the effort list includes `none`. Absent means unknown; the composer
+keeps offering Thinking off until the catalog says otherwise. Paired-phone
+`catalog` / `refresh_catalog` rows carry the same optional field.
 
 ### `GET /api/search?q=&limit=&thread_id=`
 
@@ -1694,8 +1699,9 @@ that already selected that provider.
 turn’s `composer_prediction` event and never sends it without a human submit.
 
 `catalog` lists ready models (`provider_id`, `provider_label`, `model`,
-`default`) and `reasoning_levels`. It carries no keys, URLs, or context
-windows. A catalog that would not fit a pairlink frame is `too_large`.
+`default`, optional `supports_thinking_off`) and `reasoning_levels`. It carries
+no keys, URLs, or context windows. A catalog that would not fit a pairlink
+frame is `too_large`.
 `get_timeouts` returns this PC's `timeout_settings`:
 
 ```json

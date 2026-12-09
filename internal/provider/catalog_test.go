@@ -113,6 +113,34 @@ func TestParseModelCatalogReadsNestedWindowsAndIgnoresOutputCaps(t *testing.T) {
 	}
 }
 
+func TestParseModelCatalogReadsThinkingOffFromReasoningCards(t *testing.T) {
+	raw := []byte(`{"data":[
+		{"id":"mandatory","reasoning":{"mandatory":true,"supported_efforts":["low","high","max"]}},
+		{"id":"efforts-only","reasoning":{"supported_efforts":["low","medium","high"]}},
+		{"id":"allows-none","reasoning":{"mandatory":false,"supported_efforts":["none","low","high"]}},
+		{"id":"top-level","supported_efforts":["low","high"]},
+		{"id":"top-none","supported_efforts":["none","low"]},
+		{"id":"silent"}
+	]}`)
+	got, err := parseModelCatalog(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ThinkingOff["mandatory"] || got.ThinkingOff["efforts-only"] || got.ThinkingOff["top-level"] {
+		t.Fatalf("forbidden Thinking off stayed allowed: %v", got.ThinkingOff)
+	}
+	if !got.ThinkingOff["allows-none"] || !got.ThinkingOff["top-none"] {
+		t.Fatalf("catalog that lists none must allow Thinking off: %v", got.ThinkingOff)
+	}
+	if _, ok := got.ThinkingOff["silent"]; ok {
+		t.Fatalf("a row without reasoning metadata must stay unknown: %v", got.ThinkingOff)
+	}
+	chat := got.Conversational()
+	if chat.ThinkingOff["mandatory"] || !chat.ThinkingOff["allows-none"] {
+		t.Fatalf("conversation filter dropped thinking capability: %v", chat.ThinkingOff)
+	}
+}
+
 func TestListFlattensAProviderCatalog(t *testing.T) {
 	cfg := configFor(t, true)
 	cfg.Models.Providers[0].Label = "Endpoint"

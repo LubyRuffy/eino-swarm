@@ -98,7 +98,8 @@ func sameProviderSettings(a, b Provider) bool {
 		a.Listed() == b.Listed() &&
 		sameSlice(a.Catalog, b.Catalog) &&
 		sameSlice(a.BuiltinTools, b.BuiltinTools) &&
-		sameMap(a.ModelContext, b.ModelContext)
+		sameMap(a.ModelContext, b.ModelContext) &&
+		sameMap(a.ModelThinkingOff, b.ModelThinkingOff)
 }
 
 func sameSlice[T any](a, b []T) bool {

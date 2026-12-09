@@ -42,6 +42,7 @@ type AccountSource struct {
 	names        []string
 	windows      map[string]int
 	types        map[string]string
+	thinkingOff  map[string]bool
 	// profiled replaces the catalog with one official alias. The fields below
 	// are empty for an ordinary catalog.
 	profiled    bool
@@ -118,9 +119,13 @@ func NewAccountSource(id, label, baseURL, token string, cat Catalog) (*AccountSo
 			types[name] = kind
 		}
 	}
+	thinkingOff := make(map[string]bool, len(cat.ThinkingOff))
+	for name, supported := range cat.ThinkingOff {
+		thinkingOff[name] = supported
+	}
 	return &AccountSource{
 		id: id, label: strings.TrimSpace(label), baseURL: baseURL, token: token,
-		names: append([]string(nil), cat.Names...), windows: windows, types: types,
+		names: append([]string(nil), cat.Names...), windows: windows, types: types, thinkingOff: thinkingOff,
 	}, nil
 }
 
@@ -392,14 +397,16 @@ func (s *AccountSource) rows(isDefault bool, preferred string) []Info {
 			Label: label, Model: name, Ready: true,
 			Default:               isDefault && name == chosen,
 			DefaultFollowsSetting: isDefault && follows && name == chosen,
-			ContextWindow:         s.windows[name], Source: SourceAccount, CatalogGroup: s.catalogGroup,
+			ContextWindow:         s.windows[name], SupportsThinkingOff: ThinkingOffPointer(s.thinkingOff, name),
+			Source: SourceAccount, CatalogGroup: s.catalogGroup,
 		})
 	}
 	if isDefault && follows && chosen != "" && !chosenReady {
 		out = append(out, Info{
 			Capabilities: cloneCapabilities(s.capabilities), ID: ChoiceID(s.id, chosen), ProviderID: s.id, ProviderLabel: s.label,
 			Label: chosen, Model: chosen, Ready: false, Default: true, DefaultFollowsSetting: true,
-			Source: SourceAccount, CatalogGroup: s.catalogGroup,
+			SupportsThinkingOff: ThinkingOffPointer(s.thinkingOff, chosen),
+			Source:              SourceAccount, CatalogGroup: s.catalogGroup,
 		})
 	}
 	return out
@@ -505,7 +512,7 @@ func (s *AccountSource) equal(o *AccountSource) bool {
 	if s.negotiated != o.negotiated || s.discoveryInterrupted != o.discoveryInterrupted || !reflect.DeepEqual(s.capabilities, o.capabilities) {
 		return false
 	}
-	if s.unavailable != o.unavailable || s.managed != o.managed || !maps.Equal(s.defaults, o.defaults) || s.owner != o.owner || s.id != o.id || s.label != o.label || s.baseURL != o.baseURL || s.token != o.token || len(s.names) != len(o.names) || len(s.windows) != len(o.windows) || len(s.types) != len(o.types) || !s.sameProfile(o) {
+	if s.unavailable != o.unavailable || s.managed != o.managed || !maps.Equal(s.defaults, o.defaults) || s.owner != o.owner || s.id != o.id || s.label != o.label || s.baseURL != o.baseURL || s.token != o.token || len(s.names) != len(o.names) || len(s.windows) != len(o.windows) || len(s.types) != len(o.types) || !maps.Equal(s.thinkingOff, o.thinkingOff) || !s.sameProfile(o) {
 		return false
 	}
 	for i, name := range s.names {

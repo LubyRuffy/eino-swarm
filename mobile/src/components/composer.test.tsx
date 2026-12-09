@@ -211,6 +211,27 @@ describe("Composer", () => {
     )
   })
 
+  it("hides Thinking off when the selected model forbids it", () => {
+    setLocale("en")
+    render(
+      <Composer
+        label="Message"
+        sendLabel="Send"
+        providerId="gateway:origin"
+        model="chat"
+        models={[{ provider_id: "gateway:origin", provider_label: "Gateway", model: "chat", supports_thinking_off: false }]}
+        reasoningLevels={["none", "low", "medium", "high"]}
+        reasoning="none"
+        onSubmit={vi.fn()}
+      />,
+    )
+    fireEvent.focus(screen.getByRole("textbox", { name: "Message" }))
+    fireEvent.click(screen.getByRole("button", { name: "Thinking level" }))
+    expect(screen.queryByRole("radio", { name: "Thinking off" })).not.toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "Default thinking" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByRole("radio", { name: "Low thinking" })).toBeInTheDocument()
+  })
+
   it("shows the locked official name without offering model choices and sends its alias", () => {
     setLocale("en")
     const onSubmit = vi.fn()

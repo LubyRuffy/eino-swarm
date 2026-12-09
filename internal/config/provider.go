@@ -37,6 +37,9 @@ type Provider struct {
 	// ModelContext is per-name windows, usually filled by Discover when the
 	// listing included them. Empty for endpoints that only return names.
 	ModelContext map[string]int `yaml:"model_context,omitempty" json:"model_context,omitempty"`
+	// ModelThinkingOff is per-name Thinking-off support from the last catalog
+	// that advertised it. A missing name is unknown; false hides Thinking off.
+	ModelThinkingOff map[string]bool `yaml:"model_thinking_off,omitempty" json:"model_thinking_off,omitempty"`
 	// Enabled is whether the composer offers this endpoint. Nil means on:
 	// a bool's zero value is false, and every file written before the
 	// switch would otherwise disappear from the model list. False hides
@@ -145,6 +148,24 @@ func cleanModelContext(in map[string]int) map[string]int {
 	for k, v := range in {
 		k = strings.TrimSpace(k)
 		if k == "" || v <= 0 {
+			continue
+		}
+		out[k] = v
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func cleanModelThinkingOff(in map[string]bool) map[string]bool {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(in))
+	for k, v := range in {
+		k = strings.TrimSpace(k)
+		if k == "" {
 			continue
 		}
 		out[k] = v
