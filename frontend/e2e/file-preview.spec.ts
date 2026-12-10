@@ -463,3 +463,51 @@ test("keeps short table labels readable beside long content and scrolls excess c
   const scrollport = await wide.boundingBox()
   expect(lastCell!.x + lastCell!.width).toBeLessThanOrEqual(scrollport!.x + scrollport!.width + 1)
 })
+
+test("opens multiple files in the right-panel workbench beside the composer, toggles split tree, cites @path, and expands full screen", async ({ page }, info) => {
+  const { threadId, tree } = await workspace(page, info.title, "first.md", Buffer.from("# First document\n"))
+  await upload(page, threadId, "second.ts", Buffer.from('export const answer = 42\n'), "text/plain")
+  await page.getByTestId("side-panel").getByRole("button", { name: "Refresh", exact: true }).click()
+  await expect(tree.getByRole("treeitem", { name: "second.ts", exact: true })).toBeVisible()
+
+  // Single click opens a preview tab in the right panel without blocking the composer.
+  await tree.getByRole("treeitem", { name: "first.md", exact: true }).click()
+  const preview = page.getByTestId("file-preview")
+  await expect(preview.getByRole("heading", { name: "First document", exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  const composerInput = page.getByTestId("composer-input")
+  await expect(composerInput).toBeVisible()
+  await composerInput.fill("Reviewing side by side")
+  await expect(composerInput).toHaveValue("Reviewing side by side")
+
+  // Toggle split tree open and pin first.md, then open second.ts as a second tab.
+  await page.getByTestId("workbench-toggle-tree").click()
+  await expect(page.getByTestId("workbench-tree-pane")).toBeVisible()
+  const firstTab = page.getByTestId("workbench-tab").first()
+  await expect(firstTab).toHaveAttribute("data-pinned", "false")
+  await firstTab.getByTestId("workbench-tab-pin").click()
+  await expect(firstTab).toHaveAttribute("data-pinned", "true")
+
+  await tree.getByRole("treeitem", { name: "second.ts", exact: true }).click()
+  await expect(preview.getByTestId("file-source")).toHaveText("export const answer = 42\n")
+  await expect(page.getByTestId("workbench-tab")).toHaveCount(2)
+  await expect(page.getByTestId("panel-files-count")).toHaveText("2")
+
+  // Cite @path appends the relative path to the composer while keeping the file open.
+  await preview.getByRole("button", { name: "Cite @path in message", exact: true }).click()
+  await expect(composerInput).toHaveValue("Reviewing side by side @uploads/second.ts ")
+  await expect(page.getByTestId("workbench-tab")).toHaveCount(2)
+
+  // Expand to full-screen dialog and press Escape to return to the workbench with tabs intact.
+  await preview.getByRole("button", { name: "Open full-screen preview", exact: true }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByTestId("file-preview")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page.getByTestId("workbench-tab")).toHaveCount(2)
+  await expect(preview.getByTestId("file-source")).toHaveText("export const answer = 42\n")
+
+  // Switch back to first.md tab.
+  await page.getByTestId("workbench-tab").first().getByRole("tab").click()
+  await expect(preview.getByRole("heading", { name: "First document", exact: true })).toBeVisible()
+})

@@ -292,4 +292,17 @@ describe("Files tab", () => {
     expect(screen.queryByRole("treeitem", { name: "other.md" })).not.toBeInTheDocument()
     await waitFor(() => expect(onSearch).toHaveBeenCalledWith("hidden"))
   })
+
+  it("hides the row download link in the native desktop shell", () => {
+    const prev = window.location.search
+    window.history.replaceState({}, "", "?shell=desktop")
+    try {
+      renderTab([entry("readme.md")])
+      const row = screen.getByRole("treeitem", { name: "readme.md" })
+      expect(within(row).queryByTitle("Download")).not.toBeInTheDocument()
+      expect(within(row).getByTitle("Delete")).toBeInTheDocument()
+    } finally {
+      window.history.replaceState({}, "", prev || "/")
+    }
+  })
 })

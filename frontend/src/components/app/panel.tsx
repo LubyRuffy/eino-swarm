@@ -7,6 +7,7 @@ import { AgentPromptButton } from "@/components/app/agent-prompt"
 import { AgentFailure } from "@/components/app/agent-failure"
 import { ConversationSchedules } from "@/components/app/conversation-schedules"
 import { FilesTab } from "@/components/app/files-tab"
+import { FileWorkbench } from "@/components/app/file-workbench"
 import { MemoryPanel, type MemoryPanelProps } from "@/components/app/memory-panel"
 import { ResizeHandle } from "@/components/app/resize-handle"
 import { TraceTab } from "@/components/app/trace-tab"
@@ -26,7 +27,21 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTranscriptFollow } from "@/lib/follow-scroll"
 import { MANAGER_ID, type AgentState, type TranscriptState } from "@/lib/transcript"
-import type { FileEntry, FileScope, FileView, Meta, Project, Turn, UsageSnapshot } from "@/lib/types"
+import type { FileEntry, FileLocation, FileScope, FileView, Meta, Project, Turn, UsageSnapshot } from "@/lib/types"
+import {
+  isWorkbenchViewport,
+  PANEL_WIDTH_MIN,
+  panelMaxWidth,
+  readPanelWidth,
+  readWorkbenchPanelWidth,
+  resolvePanelWidth,
+  SPLIT_TREE_AUTO_COLLAPSE_WIDTH,
+  SPLIT_TREE_AUTO_EXPAND_WIDTH,
+  WORKBENCH_VIEWPORT_QUERY,
+  writePanelWidth,
+  writeWorkbenchPanelWidth,
+} from "@/lib/panel-width"
+import { useMediaQuery } from "@/lib/use-media-query"
 import { agentRosterLabel } from "@/lib/agent-label"
 import {
   defaultAgentRosterSort,
@@ -40,6 +55,11 @@ import { builtinInspectorScopes } from "@/lib/inspector-scopes"
 import { cn } from "@/lib/utils"
 import { useTraceFocus } from "@/store/trace-focus"
 import { useApp } from "@/store/app"
+import {
+  activeWorkbenchTab,
+  sameFileLocation,
+  useWorkspaceWorkbench,
+} from "@/store/workspace-workbench"
 
 export type PanelTab = keyof typeof builtinInspectorScopes | RegisteredInspectorTab
 
@@ -64,6 +84,7 @@ export function RightPanel({
   onDeleteFile,
   onRefreshFiles,
   onReveal,
+  onCiteFile,
   loadedDirs,
   dirErrors,
   onOpenDir,
@@ -90,7 +111,8 @@ export function RightPanel({
   onUpload: (files: File[]) => Promise<unknown>
   onDeleteFile: (path: string) => void
   onRefreshFiles: () => void
-  onReveal: (path?: string) => void
+  onReveal: (path?: string, location?: FileLocation) => void
+  onCiteFile?: (path: string) => void
   loadedDirs?: readonly string[]
   dirErrors?: Record<string, string>
   onOpenDir?: (path: string) => void
@@ -128,7 +150,58 @@ export function RightPanel({
   useEffect(() => {
     if (traceFocus.turnId) changeTab.current("trace")
   }, [traceFocus.request, traceFocus.turnId])
-  const [width, setWidth] = useState(352)
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === "undefined" ? 1280 : window.innerWidth,
+  )
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+  }, [])
+  const workbenchThreadId = useWorkspaceWorkbench((s) => s.threadId)
+  const workbenchTabs = useWorkspaceWorkbench((s) => s.tabs)
+  const workbenchActiveTabId = useWorkspaceWorkbench((s) => s.activeTabId)
+  const workbenchShowTree = useWorkspaceWorkbench((s) => s.showTree)
+  const setWorkbenchShowTree = useWorkspaceWorkbench((s) => s.setShowTree)
+  const threadFileTabs = threadId && workbenchThreadId === threadId ? workbenchTabs : []
+  const activeFileTab = activeWorkbenchTab(
+    { threadId: workbenchThreadId, tabs: threadFileTabs, activeTabId: workbenchActiveTabId },
+    threadId,
+  )
+  const workbenchViewport = useMediaQuery(
+    WORKBENCH_VIEWPORT_QUERY,
+    () => isWorkbenchViewport(viewportWidth),
+  )
+  const inFileWorkbench = visibleTab === "files" && workbenchViewport && Boolean(activeFileTab)
+  const [compactWidth, setCompactWidth] = useState(() => readPanelWidth(viewportWidth))
+  const [workbenchWidth, setWorkbenchWidth] = useState<number | undefined>(() =>
+    readWorkbenchPanelWidth(viewportWidth),
+  )
+  const maxWidth = panelMaxWidth(viewportWidth)
+  const width = resolvePanelWidth({
+    inFileWorkbench,
+    compactWidth,
+    workbenchWidth,
+    viewportWidth,
+  })
+  const prevWidthRef = useRef(width)
+  useEffect(() => {
+    const prev = prevWidthRef.current
+    prevWidthRef.current = width
+    if (!inFileWorkbench) return
+    if (width >= SPLIT_TREE_AUTO_EXPAND_WIDTH) {
+      setWorkbenchShowTree(true, "auto")
+    } else if (prev >= SPLIT_TREE_AUTO_COLLAPSE_WIDTH && width < SPLIT_TREE_AUTO_COLLAPSE_WIDTH) {
+      setWorkbenchShowTree(false, "auto")
+    }
+  }, [inFileWorkbench, width, setWorkbenchShowTree])
+  const currentFileLocation: FileLocation | undefined =
+    fileScope === "project" || fileView?.root
+      ? { scope: fileScope ?? "task", root: fileView?.root }
+      : undefined
+  const activeFilePath = activeFileTab && sameFileLocation(activeFileTab.location, currentFileLocation)
+    ? activeFileTab.path
+    : undefined
   const running = countRunning(transcript)
   const [rosterSort, setRosterSort] = useState<AgentRosterSort>(defaultAgentRosterSort)
   return (
@@ -141,11 +214,23 @@ export function RightPanel({
     >
       <ResizeHandle
         width={width}
-        onWidthChange={setWidth}
+        onWidthChange={(next) => {
+          if (inFileWorkbench) setWorkbenchWidth(next)
+          else setCompactWidth(next)
+        }}
+        onWidthCommit={(next) => {
+          if (inFileWorkbench) {
+            setWorkbenchWidth(next)
+            writeWorkbenchPanelWidth(next, viewportWidth)
+          } else {
+            setCompactWidth(next)
+            writePanelWidth(next, viewportWidth)
+          }
+        }}
         edge="left"
         label={t("panel.resize")}
-        min={260}
-        max={640}
+        min={PANEL_WIDTH_MIN}
+        max={maxWidth}
       />
       <ConversationSchedules key={threadId ?? ""} threadId={threadId} />
       <Tabs
@@ -174,6 +259,11 @@ export function RightPanel({
                 {label}
                 {id === "agents" && running > 0 ? (
                   <Badge variant="warning" className="px-1 py-0">{running}</Badge>
+                ) : null}
+                {id === "files" && threadFileTabs.length > 0 ? (
+                  <Badge variant="default" aria-hidden="true" data-testid="panel-files-count" className="px-1 py-0">
+                    {threadFileTabs.length}
+                  </Badge>
                 ) : null}
                 {id === "memory" && memory?.unread ? (
                   <Badge variant="warning" className="px-1 py-0">{t("panel.memoryNew")}</Badge>
@@ -218,23 +308,34 @@ export function RightPanel({
             value="files"
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card"
           >
-            <FilesTab
-              key={JSON.stringify([threadId, fileScope, fileView?.root])}
-              files={files}
-              workspace={workspace}
-              fileScope={fileScope}
-              fileView={fileView}
-              onFileScope={onFileScope}
+            <FileWorkbench
               threadId={threadId}
+              enabled={workbenchViewport}
               canReveal={Boolean(meta?.capabilities?.reveal)}
-              onUpload={onUpload}
-              onDelete={onDeleteFile}
-              onRefresh={onRefreshFiles}
-              onReveal={onReveal}
-              loadedDirs={loadedDirs}
-              dirErrors={dirErrors}
-              onOpenDir={onOpenDir}
-              onSearch={onSearch}
+              onRevealFile={(path, location) => onReveal(path, location)}
+              onCiteFile={onCiteFile}
+              tree={
+                <FilesTab
+                  key={JSON.stringify([threadId, fileScope, fileView?.root])}
+                  files={files}
+                  workspace={workspace}
+                  fileScope={fileScope}
+                  fileView={fileView}
+                  onFileScope={onFileScope}
+                  threadId={threadId}
+                  canReveal={Boolean(meta?.capabilities?.reveal)}
+                  activePath={activeFilePath}
+                  compact={inFileWorkbench && workbenchShowTree}
+                  onUpload={onUpload}
+                  onDelete={onDeleteFile}
+                  onRefresh={onRefreshFiles}
+                  onReveal={(path) => onReveal(path)}
+                  loadedDirs={loadedDirs}
+                  dirErrors={dirErrors}
+                  onOpenDir={onOpenDir}
+                  onSearch={onSearch}
+                />
+              }
             />
           </TabsContent>
 

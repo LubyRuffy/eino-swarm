@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+import {
+  appendFileReference,
+  clampPanelWidth,
+  formatFileReference,
+  isWorkbenchViewport,
+  PANEL_PREVIEW_AUTO_TARGET,
+  PANEL_WIDTH_DEFAULT,
+  PANEL_WIDTH_MAX_CAP,
+  PANEL_WIDTH_MIN,
+  panelMaxWidth,
+  readPanelWidth,
+  readWorkbenchPanelWidth,
+  resolvePanelWidth,
+  WORKBENCH_VIEWPORT_MIN,
+  writePanelWidth,
+  writeWorkbenchPanelWidth,
+} from "./panel-width"
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+afterEach(() => {
+  localStorage.clear()
+})
+
+describe("panel width & workbench viewport helpers", () => {
+  it("computes dynamic max width bounded by viewport ratio and absolute cap", () => {
+    expect(panelMaxWidth(1280)).toBe(832)
+    expect(panelMaxWidth(2000)).toBe(PANEL_WIDTH_MAX_CAP)
+    expect(panelMaxWidth(360)).toBe(PANEL_WIDTH_MIN)
+    expect(clampPanelWidth(100, 1280)).toBe(PANEL_WIDTH_MIN)
+    expect(clampPanelWidth(1200, 1280)).toBe(832)
+  })
+
+  it("distinguishes desktop workbench and narrow fallback viewports", () => {
+    expect(isWorkbenchViewport(WORKBENCH_VIEWPORT_MIN)).toBe(true)
+    expect(isWorkbenchViewport(WORKBENCH_VIEWPORT_MIN - 1)).toBe(false)
+  })
+
+  it("persists compact and workbench widths independently", () => {
+    expect(readPanelWidth(1280)).toBe(PANEL_WIDTH_DEFAULT)
+    expect(readWorkbenchPanelWidth(1280)).toBeUndefined()
+
+    expect(writePanelWidth(420, 1280)).toBe(420)
+    expect(readPanelWidth(1280)).toBe(420)
+    expect(readWorkbenchPanelWidth(1280)).toBeUndefined()
+
+    expect(writeWorkbenchPanelWidth(680, 1280)).toBe(680)
+    expect(readWorkbenchPanelWidth(1280)).toBe(680)
+    expect(readPanelWidth(1280)).toBe(420)
+  })
+
+  it("auto-expands compact panels when entering file workbench and respects manual width", () => {
+    expect(
+      resolvePanelWidth({
+        inFileWorkbench: true,
+        compactWidth: 352,
+        workbenchWidth: undefined,
+        viewportWidth: 1280,
+      }),
+    ).toBe(PANEL_PREVIEW_AUTO_TARGET)
+
+    expect(
+      resolvePanelWidth({
+        inFileWorkbench: true,
+        compactWidth: 600,
+        workbenchWidth: undefined,
+        viewportWidth: 1280,
+      }),
+    ).toBe(600)
+
+    expect(
+      resolvePanelWidth({
+        inFileWorkbench: true,
+        compactWidth: 352,
+        workbenchWidth: 700,
+        viewportWidth: 1280,
+      }),
+    ).toBe(700)
+
+    expect(
+      resolvePanelWidth({
+        inFileWorkbench: false,
+        compactWidth: 352,
+        workbenchWidth: 700,
+        viewportWidth: 1280,
+      }),
+    ).toBe(352)
+  })
+
+  it("formats and appends @path file references cleanly", () => {
+    expect(formatFileReference("src/main.go")).toBe("@src/main.go")
+    expect(formatFileReference("notes/design draft.md")).toBe('@"notes/design draft.md"')
+    expect(appendFileReference("", "src/main.go")).toBe("@src/main.go ")
+    expect(appendFileReference("Please review", "src/main.go")).toBe("Please review @src/main.go ")
+    expect(appendFileReference("Check ", "notes/my file.md")).toBe('Check @"notes/my file.md" ')
+  })
+})

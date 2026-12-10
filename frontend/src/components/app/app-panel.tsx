@@ -10,10 +10,12 @@ export function AppPanel({
   tab,
   onTabChange,
   focusSkill,
+  onCiteFile,
 }: {
   tab: PanelTab
   onTabChange: (tab: PanelTab) => void
   focusSkill?: { projectId: string; name?: string }
+  onCiteFile?: (path: string) => void
 }) {
   const transcript = useCoveredTranscript()
   const selectedAgent = useApp((s) => s.selectedAgent)
@@ -146,9 +148,10 @@ export function AppPanel({
       }}
       onDeleteFile={(path) => void removeFile(path)}
       onRefreshFiles={() => void refreshFiles()}
-      onReveal={(path) => {
-        if (activeId) void api.reveal(activeId, path, { scope: fileScope, root: fileView?.root }).catch(() => undefined)
+      onReveal={(path, location) => {
+        if (activeId) void api.reveal(activeId, path, location ?? { scope: fileScope, root: fileView?.root }).catch(() => undefined)
       }}
+      onCiteFile={onCiteFile}
       usage={usage}
     />
   )

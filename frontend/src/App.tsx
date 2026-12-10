@@ -57,6 +57,7 @@ import { isMac, readSidebarOpen, writeSidebarOpen } from "@/lib/utils"
 import { COMPACT_WORKSPACE_MAX, COMPACT_WORKSPACE_QUERY, WIDE_WORKSPACE_MIN, WIDE_WORKSPACE_QUERY } from "@/lib/breakpoints"
 import { useMediaQuery } from "@/lib/use-media-query"
 import { choosePanel, panelOpenFor, settlePanel, type PanelChoice } from "@/lib/panel-choice"
+import { appendFileReference, formatFileReference } from "@/lib/panel-width"
 import { desktopShell, openLinksNatively } from "@/lib/shell"
 import { applyTheme, useApp } from "@/store/app"
 import { waitingThreadIds } from "@/store/app-schedule"
@@ -66,6 +67,7 @@ import { canCorrectWorkRecords, useGraphCorrections } from "@/store/graph-correc
 import { useTraceFocus } from "@/store/trace-focus"
 import { useProjects } from "@/store/projects"
 import { useTerminal } from "@/store/terminal"
+import { dismissWorkbenchOnEscape, useWorkspaceWorkbench } from "@/store/workspace-workbench"
 import { openSettings, useCoveredTranscript, useSettingsSheet } from "@/store/settings-sheet"
 import { errorMessage, toastError, useToasts } from "@/store/toasts"
 
@@ -226,7 +228,8 @@ function AppShell() {
     s.activeId !== s.freshThreadId || s.status.running || s.transcript.running ||
     visibleManagerBlockCount(s.transcript) > 0 || s.historyHasMore || liveWorkers(s.transcript) > 0
   )))
-  const panelOpen = panelOpenFor(panelChoice, activeId, wideWorkspace && (showThreadInspector || scheduledPane))
+  const workbenchOpen = useWorkspaceWorkbench((s) => Boolean(activeId && s.threadId === activeId && s.tabs.length > 0 && !s.expanded))
+  const panelOpen = panelOpenFor(panelChoice, activeId, (wideWorkspace && (showThreadInspector || scheduledPane)) || (panelTab === "files" && workbenchOpen))
   // ⌘\ right after ⌘N lands before the new thread has an id; hold the pick
   // until creation has opened that thread.
   const creatingThread = useApp((s) => s.creatingThread)
@@ -306,6 +309,13 @@ function AppShell() {
     },
     [focusComposer],
   )
+
+  const citeWorkspaceFile = useCallback((path: string) => {
+    if (!formatFileReference(path)) return
+    const draft = currentComposerDraft()
+    void draft.load().then(() => draft.update({ text: appendFileReference(draft.getSnapshot().draft.text, path) })).catch(() => undefined)
+    focusComposer()
+  }, [focusComposer])
 
   const startThread = useCallback(async () => {
     await newThread()
@@ -405,6 +415,10 @@ function AppShell() {
         Boolean(projectDialog) ||
         Boolean(doomedProject) ||
         useApp.getState().scheduleInboxOpen
+      if (e.key === "Escape" && !findOpen && !dialogOpen && panelOpen && !side.shown && panelTab === "files" && dismissWorkbenchOnEscape(e.target, activeId)) {
+        e.preventDefault()
+        return
+      }
       const findAction = findShortcut(e, findOpen)
       if (findAction && !dialogOpen) {
         e.preventDefault()
@@ -447,16 +461,20 @@ function AppShell() {
     nextFind,
     openFind,
     paletteOpen,
+    panelOpen,
+    panelTab,
     projectDialog,
     selectFindQuery,
+    side.shown,
     startThread,
     togglePanel,
     toggleSidebar,
     toggleTerminal,
+    activeId,
   ])
 
   return (
-    <WorkspaceFilePreview>
+    <WorkspaceFilePreview workbench onOpenWorkbench={() => showInspector("files")} onCiteFile={citeWorkspaceFile}>
     <>
       <SettingsIdleChrome>
       <AppHeader
@@ -569,6 +587,7 @@ function AppShell() {
                 selectInspectorTab(tab)
               }}
               focusSkill={focusSkill}
+              onCiteFile={citeWorkspaceFile}
             />
           </Activity>
         ) : null}

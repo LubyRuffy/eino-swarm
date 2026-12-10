@@ -853,10 +853,24 @@ Existing project conversations use their original shared folder and links.
 Renaming or moving a new task, or editing its project's workdir, does not move
 its files. Deletion only cleans up app-managed task files; external workdirs
 and their tasks stay on disk. The **Files** tab is a collapsible tree: filter at
-the top, directories expand, download on hover. In the desktop app the toolbar
+the top, directories expand, download on hover in Web mode (the native desktop
+app hides browser download buttons and keeps **Show in file manager** because
+files are already local). In the desktop app the toolbar
 opens the workspace in the file manager. The selected directory keeps a button
-to open that folder. Click a file or press Enter to preview it. The same
-preview opens from a workspace path in an answer. HTML opens in
+to open that folder. Click a file or press Enter to preview it in the right-hand
+**Files** workbench without blocking the conversation or composer (narrow
+viewports under 768 px fall back to the full-screen preview modal). Single-click
+reuses an italic preview tab; double-clicking a file, clicking the pin icon, or
+double-clicking a tab pins it so multiple files stay open side by side in the tab
+strip (wheel scrolling, middle-click close, and `⌘W`/`Ctrl+W` inside the
+workbench are supported). Use the **Files** toggle on the tab strip to show or
+hide the split directory tree beside the preview (wide panel drags expand it
+automatically and narrow drags collapse it). The preview toolbar adds **Cite
+`@path`** to insert the workspace-relative path into the composer, and **Open
+full-screen preview** to expand into the modal (pressing `Esc` returns to the
+workbench with open tabs intact). The right panel auto-widens for reading,
+remembers its dragged width, and restores its compact width once all file tabs
+are closed. The same preview opens from a workspace path in an answer. HTML opens in
 a sandbox without access to the app origin and can switch back to source. CSV
 and TSV open as tables. DOCX, XLSX, PPTX, and EPUB show their saved package
 content. SVG stays source. Images offer zoom, actual size, and fit to window.

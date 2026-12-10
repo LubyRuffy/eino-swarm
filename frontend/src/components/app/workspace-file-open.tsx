@@ -7,6 +7,8 @@ export type OpenWorkspaceFileOptions = {
   /** The file tree already resolved this path. Do not search for another. */
   listed?: boolean
   location?: FileLocation
+  /** Pin the file as a persistent tab instead of reusing the preview tab. */
+  pin?: boolean
   returnFocus?: HTMLElement | null
 }
 

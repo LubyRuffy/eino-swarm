@@ -35,6 +35,7 @@ import {
   type FileTreeNode,
 } from "@/lib/file-tree"
 import type { FileEntry, FileLocation, FileScope, FileView } from "@/lib/types"
+import { desktopShell } from "@/lib/shell"
 import { cn, formatBytes } from "@/lib/utils"
 import { useT } from "@/lib/use-t"
 
@@ -57,6 +58,8 @@ export function FilesTab({
   canReveal,
   loadedDirs,
   dirErrors,
+  activePath,
+  compact = false,
   onUpload,
   onDelete,
   onRefresh,
@@ -73,6 +76,8 @@ export function FilesTab({
   canReveal: boolean
   loadedDirs?: readonly string[]
   dirErrors?: Record<string, string>
+  activePath?: string
+  compact?: boolean
   onUpload: (files: File[]) => Promise<unknown>
   onDelete: (path: string) => void
   onRefresh: () => void
@@ -167,9 +172,9 @@ export function FilesTab({
     setExpanded((prev) => toggleExpanded(prev, path))
   }
 
-  const openFile = (path: string) => {
+  const openFile = (path: string, pin = false) => {
     if (openWorkspaceFile) {
-      void openWorkspaceFile(path, { listed: true, location, returnFocus: treeRef.current })
+      void openWorkspaceFile(path, { listed: true, location, pin, returnFocus: treeRef.current })
       return
     }
     if (threadId) setPreview({ threadId, path })
@@ -204,12 +209,14 @@ export function FilesTab({
           />
           <Button
             variant="ghost"
-            size="sm"
-            className="gap-1.5"
+            size={compact ? "icon-sm" : "sm"}
+            className={compact ? undefined : "gap-1.5"}
+            title={t("files.upload")}
+            aria-label={t("files.upload")}
             onClick={() => inputRef.current?.click()}
           >
             <Upload />
-            {t("files.upload")}
+            {compact ? null : t("files.upload")}
           </Button>
           </> : null}
           <Button variant="ghost" size="icon-sm" onClick={onRefresh} title={t("files.refresh")}>
@@ -301,6 +308,7 @@ export function FilesTab({
                   depth={depth}
                   open={expanded.has(node.path)}
                   focused={focused === node.path}
+                  active={!node.dir && activePath === node.path}
                   threadId={threadId}
                   location={location}
                   label={section ? t(section) : project && node.path === ".zwai-tasks" ? t("files.tasksFolder") : node.name}
@@ -369,6 +377,7 @@ function FileRow({
   depth,
   open,
   focused,
+  active = false,
   threadId,
   location,
   label,
@@ -384,6 +393,7 @@ function FileRow({
   depth: number
   open: boolean
   focused: boolean
+  active?: boolean
   threadId?: string
   location?: FileLocation
   label: string
@@ -391,11 +401,12 @@ function FileRow({
   canReveal: boolean
   onFocus: (path: string) => void
   onToggle: (path: string) => void
-  onOpen: (path: string) => void
+  onOpen: (path: string, pin?: boolean) => void
   onReveal: (path?: string) => void
   onDelete?: (path: string) => void
 }) {
   const t = useT()
+  const showDownload = !desktopShell()
   const expanded = node.dir ? filtering || open : undefined
   const title = node.dir
     ? node.path
@@ -409,15 +420,23 @@ function FileRow({
       aria-level={depth + 1}
       aria-selected={focused}
       data-path={node.path}
+      data-active={active ? "true" : undefined}
       className={cn(
         "group flex h-7 cursor-default items-center gap-1 rounded-md pr-1 text-[13px] hover:bg-accent/60",
         focused && "bg-accent",
+        active && !focused && "bg-primary/10 text-foreground",
+        active && "font-medium",
       )}
       style={{ paddingLeft: 6 + depth * 12 }}
       onClick={() => {
         onFocus(node.path)
         if (node.dir) onToggle(node.path)
-        else onOpen(node.path)
+        else onOpen(node.path, false)
+      }}
+      onDoubleClick={() => {
+        if (node.dir) return
+        onFocus(node.path)
+        onOpen(node.path, true)
       }}
     >
       <span className="flex size-3.5 shrink-0 items-center justify-center">
@@ -457,16 +476,18 @@ function FileRow({
           <FolderOpen />
         </Button>
       ) : null}
-      {!node.dir && threadId ? (
+      {!node.dir && threadId && (showDownload || onDelete) ? (
         <div
           className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
-          <Button variant="ghost" size="icon-sm" asChild title={t("files.download")}>
-            <a href={api.downloadURL(threadId, node.path, location)} download>
-              <Download />
-            </a>
-          </Button>
+          {showDownload ? (
+            <Button variant="ghost" size="icon-sm" asChild title={t("files.download")}>
+              <a href={api.downloadURL(threadId, node.path, location)} download>
+                <Download />
+              </a>
+            </Button>
+          ) : null}
           {onDelete ? <Button
             variant="ghost"
             size="icon-sm"
