@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { FilesTab } from "./files-tab"
@@ -79,7 +80,7 @@ function renderWorkbench(extra?: { onCiteFile?: (path: string) => void; onOpenWo
   const onCiteFile = extra?.onCiteFile ?? vi.fn()
   const onOpenWorkbench = extra?.onOpenWorkbench ?? vi.fn()
   const view = render(
-    <WorkspaceFilePreview workbench onOpenWorkbench={onOpenWorkbench} onCiteFile={onCiteFile}>
+    <WorkspaceFilePreview workbench={{ wide: true, visible: true, open: onOpenWorkbench }} onCiteFile={onCiteFile}>
       <RightPanel
         tab="files"
         onTabChange={vi.fn()}
@@ -171,10 +172,30 @@ describe("Right-panel multi-tab file workbench", () => {
     expect(screen.queryByTestId("file-preview")).not.toBeInTheDocument()
   })
 
+  it("moves focus and selection together when navigating file tabs with the keyboard", async () => {
+    const user = userEvent.setup()
+    renderWorkbench()
+    fireEvent.doubleClick(screen.getByRole("treeitem", { name: "alpha.md" }))
+    fireEvent.doubleClick(screen.getByRole("treeitem", { name: "beta.ts" }))
+    const strip = within(screen.getByRole("tablist", { name: "Open files" }))
+    const first = strip.getByRole("tab", { name: "alpha.md" })
+    const second = strip.getByRole("tab", { name: "beta.ts" })
+
+    await user.click(first)
+    expect(first).toHaveFocus()
+    await user.keyboard("{ArrowRight}")
+    await waitFor(() => expect(second).toHaveFocus())
+    expect(second).toHaveAttribute("aria-selected", "true")
+
+    await user.keyboard("{Enter}")
+    const preview = await screen.findByRole("tabpanel", { name: "beta.ts" })
+    expect(within(preview).getByTestId("file-source")).toHaveTextContent('export const file = "beta.ts"')
+  })
+
   it("falls back to the full-screen modal below the docked side-panel breakpoint (< 1120px)", async () => {
     setViewport(1024)
     render(
-      <WorkspaceFilePreview workbench>
+      <WorkspaceFilePreview workbench={{ wide: false, visible: false }}>
         <FilesTab
           files={files}
           workspace="/tmp/ws"
@@ -196,7 +217,7 @@ describe("Right-panel multi-tab file workbench", () => {
   it("keeps the clicked row visible across an initial double-click and forwards project scope on cite", async () => {
     const onCiteFile = vi.fn()
     render(
-      <WorkspaceFilePreview workbench onCiteFile={onCiteFile}>
+      <WorkspaceFilePreview workbench={{ wide: true, visible: true }} onCiteFile={onCiteFile}>
         <RightPanel
           tab="files"
           onTabChange={vi.fn()}

@@ -512,3 +512,88 @@ test("opens multiple files in the right-panel workbench beside the composer, tog
   await page.getByTestId("workbench-tab").first().getByRole("tab").click()
   await expect(preview.getByRole("heading", { name: "First document", exact: true })).toBeVisible()
 })
+
+test("moves keyboard focus and selection together between pinned file tabs", async ({ page }, info) => {
+  const { threadId, tree } = await workspace(page, info.title, "first.txt", Buffer.from("First file"))
+  await upload(page, threadId, "second.txt", Buffer.from("Second file"))
+  await page.getByTestId("side-panel").getByRole("button", { name: "Refresh", exact: true }).click()
+  await tree.getByRole("treeitem", { name: "first.txt", exact: true }).dblclick()
+  await expect(page.getByTestId("file-preview")).toBeVisible()
+  await tree.getByRole("treeitem", { name: "second.txt", exact: true }).dblclick()
+
+  const first = page.getByRole("tab", { name: "first.txt", exact: true })
+  const second = page.getByRole("tab", { name: "second.txt", exact: true })
+  await first.click()
+  await first.focus()
+  await expect(first).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(second).toBeFocused({ timeout: 3_000 })
+  await expect(second).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("Enter")
+  await expect(page.getByTestId("file-source")).toHaveText("Second file")
+})
+
+test("keeps the composer usable at the saved and dragged side panel limit", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.addInitScript(() => {
+    localStorage.setItem("zwai.sidebar.width", "480")
+    localStorage.setItem("zwai.panel.workbenchWidth", "960")
+  })
+  const { tree } = await workspace(page, info.title, "notes.txt", Buffer.from("Side by side"))
+  await tree.getByRole("treeitem", { name: "notes.txt", exact: true }).click()
+  await expect(page.getByTestId("file-preview")).toBeVisible()
+  await expect(page.getByTestId("conversation-list")).toHaveCSS("width", "480px")
+  const stage = page.getByTestId("composer-stage")
+  await expect(stage).toHaveCSS("width", "360px", { timeout: 3_000 })
+
+  const listHandle = page.getByRole("separator", { name: "Resize the conversation list" })
+  await listHandle.press("ArrowLeft")
+  const panel = page.getByTestId("side-panel")
+  await expect(panel).toHaveCSS("width", "464px")
+  await listHandle.press("ArrowRight")
+  await expect(panel).toHaveCSS("width", "440px")
+
+  const handle = page.getByRole("separator", { name: "Resize the side panel" })
+  const start = (await handle.boundingBox())!
+  const grip = start.x + start.width / 2
+  await page.mouse.move(grip, start.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(grip + 120, start.y + 100)
+  await expect(panel).toHaveCSS("width", "320px")
+  await page.mouse.move(grip - 180, start.y + 100)
+  await page.mouse.up()
+  await expect(stage).toHaveCSS("width", "360px")
+  const composer = page.getByTestId("composer-input")
+  await composer.click()
+  await composer.fill("Both sidebars can stay open")
+  await expect(composer).toHaveValue("Both sidebars can stay open")
+})
+
+for (const hideBy of ["switching to Agents", "closing the inspector"] as const) {
+  test(`keeps background file tabs hidden when narrowing after ${hideBy}`, async ({ page }, info) => {
+    const { tree } = await workspace(page, info.title, "background.txt", Buffer.from("Retained file"))
+    await tree.getByRole("treeitem", { name: "background.txt", exact: true }).click()
+    await expect(page.getByTestId("file-preview")).toBeVisible()
+
+    const panel = page.getByTestId("side-panel")
+    const panelToggle = page.getByRole("button", { name: "Toggle side panel", exact: true })
+    await panelToggle.click()
+    await expect(panelToggle).toHaveAttribute("aria-expanded", "false")
+    if (hideBy === "switching to Agents") {
+      await panelToggle.click()
+      await panel.getByRole("tab", { name: "Agents", exact: true }).click()
+    }
+    await expect(page.getByTestId("file-preview")).toBeHidden()
+
+    await page.setViewportSize({ width: 1000, height: 760 })
+    await expect(page.getByTestId("conversation-list")).toHaveAttribute("data-expanded", "false")
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 3_000 })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    // Let the shell restore the wide layout before reading its inspector toggle.
+    await expect(page.getByTestId("conversation-list")).toHaveAttribute("data-expanded", "true")
+    await openFiles(page)
+    await expect(page.getByRole("tab", { name: "background.txt", exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(page.getByTestId("file-source")).toHaveText("Retained file")
+  })
+}

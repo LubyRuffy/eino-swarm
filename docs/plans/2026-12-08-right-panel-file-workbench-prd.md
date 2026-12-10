@@ -105,14 +105,15 @@
 #### E. 右栏宽度管理与拖拽策略
 - **拖拽范围**：将 `RightPanel` 的 `ResizeHandle` 范围从当前的 `260–640px` 放宽为：
   - 最小宽度：`280px`
-  - 最大宽度：`min(960px, floor(viewportWidth * 0.65))`（确保中间对话区始终保留至少 `35%` 或 `>= 360px` 可读宽度）。
+  - 停靠时最大宽度：`min(960px, floor(viewportWidth * 0.65), viewportWidth - sidebarWidth - 360px)`，为中间对话区保留至少 `360px`。
 - **自动扩宽与恢复**：
   - 记住用户手动拖拽的常规宽度（持久化至 `localStorage`，默认 `352px`）。
-  - 首次从「未开文件」进入「文件预览态」时，若当前宽度 `< 540px`，自动平滑扩宽至 `min(560px, maxWidth)`（若用户在预览态下手动调整过宽度，则尊重用户拖出的预览宽度，不再强制覆盖）。
+  - 首次从「未开文件」进入「文件预览态」时，若当前宽度 `< 540px`，自动扩宽至 `min(620px, maxWidth)`。用户调整过预览宽度时，在当前可用范围内恢复其设置。
   - 关闭全部文件标签回到纯文件树态时，若未手动固定宽栏，平滑恢复至常规宽度。
 
 #### F. 键盘与焦点边界
 - **文件树连续浏览**：在分屏目录树中用 `↑ / ↓ / Enter` 打开预览时，**不强行抢走文件树焦点**，方便键盘连续扫文件。
+- **文件标签切换**：焦点在文件标签上时，`← / →` 同时移动焦点和选中项。
 - **关闭标签快捷键**：仅当焦点位于文件工作台内部时，拦截 `Cmd/Ctrl + W` 为关闭当前文件 Tab（防止误关桌面窗口或浏览器标签页）。
 - **全屏弹层快捷键**：在全屏展开态下，`Esc` 仅关闭全屏弹层并退回工作台，不销毁已打开的 Tab。
 
@@ -123,7 +124,7 @@
 | 运行环境 | 表现规则 |
 | :--- | :--- |
 | **原生手机 App（`mobile/`，Capacitor iOS/Android）** | **保持现有实现不变**。继续使用 [mobile/src/components/file-browser.tsx](../../mobile/src/components/file-browser.tsx) 的全屏二级页推送（文件列表 → 详情预览 → 返回键退出），不引入桌面工作台分屏。 |
-| **Web 端手机 / 极窄窗口（`frontend/`，`< 1120px`）** | **自动降级为单栏全屏覆盖模式**（复用 `WidePreviewDialog` 或全屏 Drawer）：<br>• 不展示分屏目录树，隐藏拖拽调宽条；<br>• 点击文件直接全屏覆盖展示，顶部保留返回/关闭按钮；<br>• 若从宽屏缩窄至 `< 1120px` 时已有打开的 Tab，保留状态但不强制挤压三栏，恢复宽屏后自动回到右侧工作台。 |
+| **Web 端手机 / 极窄窗口（`frontend/`，`< 1120px`）** | 点击文件打开全屏预览。缩窄窗口时，当前可见的文件预览转为弹层。已关闭 Inspector 或已切到其他 Inspector 标签时，文件标签留在后台，恢复宽屏并选择「文件」即可继续查看。 |
 
 ---
 
@@ -134,7 +135,7 @@
    - 按 `threadId` 隔离管理 `tabs: WorkbenchFileTab[]`、`activeTabId`、`showTree`、`expanded`。
    - 提供 `syncThread`、`openFile(threadId, path, { location, pin })`、`selectTab`、`pinTab`、`closeTab`、`closeOtherTabs`、`closeAll`、`toggleTree`、`setExpanded`。
 2. **新增 `lib/panel-width.ts`**
-   - 参考现有 `lib/sidebar-width.ts` 实现右栏常规宽度与工作台宽度的 `localStorage` 读写、动态视口上限计算 `panelMaxWidth(viewportWidth)` 及视口模式判断 `isWorkbenchViewport(viewportWidth)`。
+   - 参考 `lib/sidebar-width.ts` 实现右栏常规宽度与工作台宽度的 `localStorage` 读写，停靠时由 `panelMaxWidth(viewportWidth, sidebarWidth)` 根据实际左栏宽度计算上限。
 3. **拆分 `components/app/file-preview.tsx`**
    - 抽离纯内容组件 `FilePreviewPane`（工具栏 + 渲染区，支持 `onExpand`、`onCite`、`showPathBar`、`testId`）。
    - `FilePreviewDialog` 退化为 `WidePreviewDialog` + `DialogHeader` + `FilePreviewPane` 的薄封装，保证原有调用方与单测 100% 兼容。
@@ -142,8 +143,8 @@
    - 承载多 Tab 标签条（含横向滚轮、图钉、中键关闭）、`目录` 切换按钮、分屏目录树与 `FilePreviewPane` 的组合布局。
    - 控制文件行数严格低于 1000 行（遵循仓库单文件行数上限规范）。
 5. **改造 `components/app/workspace-file-preview.tsx`**
-   - 新增 `workbench?: boolean` 与 `onOpenWorkbench?: () => void` props（`App.tsx` 传入启用，独立单测默认仍可走 Dialog 模式以保持兼容）。
-   - 在宽屏且 `workbench` 启用时，将文件打开写入 `useWorkspaceWorkbench` 并触发 `onOpenWorkbench()`；当 `expanded === true` 或窄屏时，渲染 `FilePreviewDialog`。
+   - `App.tsx` 提供工作台的视口模式、实际可见状态和打开回调。文件打开写入 `useWorkspaceWorkbench`，窄屏弹层另行记录打开状态。
+   - 手动全屏、窄屏打开文件或缩窄时转移可见预览会渲染 `FilePreviewDialog`。
 6. **改造 `components/app/files-tab.tsx`**
    - 区分 `onClick`（`pin: false`）与 `onDoubleClick`（`pin: true`）；支持传入 `activePath` 高亮当前工作台正在查看的文件；支持紧凑模式（用于分屏窄目录树）。
 7. **改造 `components/app/panel.tsx`、`app-panel.tsx` 与 `App.tsx`**

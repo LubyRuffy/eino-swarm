@@ -858,20 +858,23 @@ app hides browser download buttons and keeps **Show in file manager** because
 files are already local). In the desktop app the toolbar
 opens the workspace in the file manager. The selected directory keeps a button
 to open that folder. Click a file or press Enter to preview it in the right-hand
-**Files** workbench without blocking the conversation or composer (narrower
-viewports under 1120 px, where the side panel overlays the conversation, fall
-back to the full-screen preview modal). Single-click
+**Files** workbench without blocking the conversation or composer. Below
+1120 px, opening a file or resizing with a visible preview uses the full-screen
+preview modal. Closing the inspector or switching its tab keeps file tabs in
+the background without opening a modal on resize. Single-click
 reuses an italic preview tab; double-clicking a file, clicking the pin icon, or
 double-clicking a tab pins it so multiple files stay open side by side in the tab
-strip (wheel scrolling, middle-click close, and `⌘W`/`Ctrl+W` inside the
-workbench are supported). Use the **Files** toggle on the tab strip to show or
+strip. Left and Right move focus and selection between file tabs. Wheel
+scrolling, middle-click close, and `⌘W`/`Ctrl+W` inside the workbench are also
+supported. Use the **Files** toggle on the tab strip to show or
 hide the split directory tree beside the preview (wide panel drags expand it
 automatically and narrow drags collapse it). The preview toolbar adds **Cite
 `@path`** to insert the workspace-relative path into the composer, and **Open
 full-screen preview** to expand into the modal (pressing `Esc` returns to the
 workbench with open tabs intact). The right panel auto-widens for reading,
-remembers its dragged width, and restores its compact width once all file tabs
-are closed. The same preview opens from a workspace path in an answer. HTML opens in
+remembers its dragged width, and leaves at least 360 px for the conversation
+when docked. It restores its compact width once all file tabs are closed.
+The same preview opens from a workspace path in an answer. HTML opens in
 a sandbox without access to the app origin and can switch back to source. CSV
 and TSV open as tables. DOCX, XLSX, PPTX, and EPUB show their saved package
 content. SVG stays source. Images offer zoom, actual size, and fit to window.

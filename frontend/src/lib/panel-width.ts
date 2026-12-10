@@ -10,6 +10,7 @@ export const PANEL_WIDTH_MAX_CAP = 960
 export const PANEL_WIDTH_MAX_RATIO = 0.65
 export const PANEL_PREVIEW_AUTO_MIN = 540
 export const PANEL_PREVIEW_AUTO_TARGET = 620
+const DOCKED_CONVERSATION_MIN_WIDTH = 360
 
 /** Align the inline right-panel file workbench with the shell's docked
  *  side-panel breakpoint (1120px). Below this width the side panel overlays the
@@ -29,14 +30,17 @@ export function isWorkbenchViewport(viewportWidth: number): boolean {
   return Number.isFinite(viewportWidth) && viewportWidth >= WORKBENCH_VIEWPORT_MIN
 }
 
-export function panelMaxWidth(viewportWidth: number): number {
+export function panelMaxWidth(viewportWidth: number, sidebarWidth = 0): number {
   if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return PANEL_WIDTH_MAX_CAP
   const scaled = Math.floor(viewportWidth * PANEL_WIDTH_MAX_RATIO)
-  return Math.max(PANEL_WIDTH_MIN, Math.min(PANEL_WIDTH_MAX_CAP, scaled))
+  const available = viewportWidth >= WIDE_WORKSPACE_MIN
+    ? Math.floor(viewportWidth - sidebarWidth - DOCKED_CONVERSATION_MIN_WIDTH)
+    : scaled
+  return Math.max(PANEL_WIDTH_MIN, Math.min(PANEL_WIDTH_MAX_CAP, scaled, available))
 }
 
-export function clampPanelWidth(px: number, viewportWidth?: number): number {
-  const max = viewportWidth == null ? PANEL_WIDTH_MAX_CAP : panelMaxWidth(viewportWidth)
+export function clampPanelWidth(px: number, viewportWidth?: number, sidebarWidth?: number): number {
+  const max = viewportWidth == null ? PANEL_WIDTH_MAX_CAP : panelMaxWidth(viewportWidth, sidebarWidth)
   return Math.min(max, Math.max(PANEL_WIDTH_MIN, Math.round(px)))
 }
 
@@ -90,14 +94,14 @@ export function resolvePanelWidth(options: {
   compactWidth: number
   workbenchWidth?: number
   viewportWidth: number
+  sidebarWidth?: number
 }): number {
-  const { inFileWorkbench, compactWidth, workbenchWidth, viewportWidth } = options
-  if (!inFileWorkbench) return clampPanelWidth(compactWidth, viewportWidth)
-  if (workbenchWidth != null) return clampPanelWidth(workbenchWidth, viewportWidth)
+  const { inFileWorkbench, compactWidth, workbenchWidth, viewportWidth, sidebarWidth } = options
+  if (!inFileWorkbench) return clampPanelWidth(compactWidth, viewportWidth, sidebarWidth)
   const target = compactWidth < PANEL_PREVIEW_AUTO_MIN
     ? PANEL_PREVIEW_AUTO_TARGET
     : compactWidth
-  return clampPanelWidth(target, viewportWidth)
+  return clampPanelWidth(workbenchWidth ?? target, viewportWidth, sidebarWidth)
 }
 
 export type FileReferenceOptions = {

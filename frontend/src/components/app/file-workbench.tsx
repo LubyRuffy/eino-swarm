@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { fileKind, type FileKind } from "@/lib/file-tree"
 import type { FileLocation } from "@/lib/types"
 import { useT } from "@/lib/use-t"
@@ -81,7 +82,9 @@ export function FileWorkbench({
   const hasWorkbench = enabled && Boolean(activeTab)
 
   return (
-    <div
+    <Tabs
+      value={activeTab ? encodeURIComponent(activeTab.id) : ""}
+      onValueChange={(value) => selectTab(decodeURIComponent(value))}
       data-testid={hasWorkbench ? "file-workbench" : undefined}
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       onKeyDown={(e) => {
@@ -99,7 +102,6 @@ export function FileWorkbench({
           activeTabId={activeTab.id}
           showTree={showTree}
           onToggleTree={toggleTree}
-          onSelectTab={selectTab}
           onPinTab={pinTab}
           onCloseTab={closeTab}
           onCloseOtherTabs={closeOtherTabs}
@@ -121,12 +123,14 @@ export function FileWorkbench({
           {tree}
         </div>
 
-        {hasWorkbench && activeTab ? (
-          <div
-            data-testid="file-workbench-pane"
+        {hasWorkbench && threadTabs.map((tab) => (
+          <TabsContent
+            key={tab.id}
+            value={encodeURIComponent(tab.id)}
+            data-testid={tab.id === activeTab?.id ? "file-workbench-pane" : undefined}
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card"
           >
-            {expanded ? (
+            {tab.id === activeTab?.id && (expanded ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
                 <Maximize2 className="size-6 text-muted-foreground" aria-hidden />
                 <p className="text-xs text-muted-foreground">{t("files.expandedHint")}</p>
@@ -141,23 +145,22 @@ export function FileWorkbench({
               </div>
             ) : (
               <FilePreviewPane
-                key={activeTab.id}
-                threadId={activeTab.threadId}
-                path={activeTab.path}
-                location={activeTab.location}
+                threadId={tab.threadId}
+                path={tab.path}
+                location={tab.location}
                 canReveal={canReveal}
-                onReveal={(path) => onRevealFile(path, activeTab.location)}
+                onReveal={(path) => onRevealFile(path, tab.location)}
                 onExpand={() => setExpanded(true)}
                 onCite={onCiteFile}
-                onClose={() => closeTab(activeTab.id)}
+                onClose={() => closeTab(tab.id)}
                 showPathBar
                 testId="file-preview"
               />
-            )}
-          </div>
-        ) : null}
+            ))}
+          </TabsContent>
+        ))}
       </div>
-    </div>
+    </Tabs>
   )
 }
 
@@ -166,7 +169,6 @@ function WorkbenchTabStrip({
   activeTabId,
   showTree,
   onToggleTree,
-  onSelectTab,
   onPinTab,
   onCloseTab,
   onCloseOtherTabs,
@@ -176,7 +178,6 @@ function WorkbenchTabStrip({
   activeTabId: string
   showTree: boolean
   onToggleTree: () => void
-  onSelectTab: (id: string) => void
   onPinTab: (id: string) => void
   onCloseTab: (id: string) => void
   onCloseOtherTabs: (id: string) => void
@@ -213,12 +214,11 @@ function WorkbenchTabStrip({
         <span>{t("files.treeButton")}</span>
       </Button>
 
-      <div
+      <TabsList
         ref={scrollerRef}
-        role="tablist"
         aria-label={t("files.openTabs")}
         data-testid="workbench-tabs"
-        className="thin-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto overflow-y-hidden"
+        className="thin-scrollbar flex h-full min-w-0 flex-1 items-stretch justify-start overflow-x-auto overflow-y-hidden rounded-none bg-transparent p-0 text-inherit"
         onWheel={(e) => {
           const el = scrollerRef.current
           if (!el || el.scrollWidth <= el.clientWidth) return
@@ -226,20 +226,6 @@ function WorkbenchTabStrip({
             el.scrollLeft += e.deltaY
             e.preventDefault()
           }
-        }}
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") {
-            return
-          }
-          const index = tabs.findIndex((tab) => tab.id === activeTabId)
-          if (index < 0) return
-          e.preventDefault()
-          let next = index
-          if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length
-          else if (e.key === "ArrowRight") next = (index + 1) % tabs.length
-          else if (e.key === "Home") next = 0
-          else if (e.key === "End") next = tabs.length - 1
-          onSelectTab(tabs[next].id)
         }}
       >
         {tabs.map((tab) => {
@@ -249,6 +235,7 @@ function WorkbenchTabStrip({
             <div
               key={tab.id}
               ref={active ? activeElRef : undefined}
+              role="presentation"
               data-testid="workbench-tab"
               data-path={tab.path}
               data-pinned={String(tab.pinned)}
@@ -266,21 +253,17 @@ function WorkbenchTabStrip({
                 }
               }}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={active}
-                tabIndex={active ? 0 : -1}
+              <TabsTrigger
+                value={encodeURIComponent(tab.id)}
                 title={tab.path}
-                className="flex h-full max-w-[168px] cursor-pointer items-center gap-1.5 border-0 bg-transparent py-0 pl-2.5 pr-1 text-xs text-inherit focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onClick={() => onSelectTab(tab.id)}
+                className="flex h-full max-w-[168px] cursor-pointer justify-start rounded-none border-0 bg-transparent py-0 pl-2.5 pr-1 font-normal text-inherit focus-visible:ring-inset data-[state=active]:bg-transparent data-[state=active]:text-inherit data-[state=active]:shadow-none data-[state=active]:after:bg-transparent data-[state=inactive]:hover:text-inherit"
                 onDoubleClick={() => onPinTab(tab.id)}
               >
                 <TabGlyph path={tab.path} />
                 <span className={cn("truncate", !tab.pinned && "italic")}>
                   {name}
                 </span>
-              </button>
+              </TabsTrigger>
               <div className="flex shrink-0 items-center gap-0.5 pr-1">
                 {!tab.pinned ? (
                   <button
@@ -320,7 +303,7 @@ function WorkbenchTabStrip({
             </div>
           )
         })}
-      </div>
+      </TabsList>
 
       {tabs.length > 1 ? (
         <DropdownMenu>

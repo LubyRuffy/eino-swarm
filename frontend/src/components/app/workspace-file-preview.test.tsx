@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { FilesTab } from "./files-tab"
@@ -8,6 +8,7 @@ import { api } from "@/lib/api"
 import { readFilePreview } from "@/lib/file-preview"
 import type { FileEntry } from "@/lib/types"
 import { useApp } from "@/store/app"
+import { useWorkspaceWorkbench } from "@/store/workspace-workbench"
 
 vi.mock("@/lib/file-preview", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/file-preview")>()
@@ -26,6 +27,7 @@ function file(path: string, dir = false): FileEntry {
 }
 
 beforeEach(() => {
+  useWorkspaceWorkbench.getState().syncThread(undefined)
   useApp.setState({
     activeId: "th_1",
     locale: "en",
@@ -38,6 +40,65 @@ beforeEach(() => {
   vi.spyOn(api, "searchFiles").mockResolvedValue({
     workspace: "/tmp/task",
     files: [file("work/notes/a.md")],
+  })
+})
+
+describe("narrow workspace preview visibility", () => {
+  it("transfers a visible file when narrowing and leaves hidden tabs alone", async () => {
+    const store = useWorkspaceWorkbench.getState()
+    store.openFile("th_1", "first.md", { pin: true })
+    store.openFile("th_1", "second.md", { pin: true })
+    const preview = (wide: boolean, visible: boolean) => (
+      <WorkspaceFilePreview workbench={{ wide, visible }}><div /></WorkspaceFilePreview>
+    )
+    const { rerender } = render(preview(true, true))
+    rerender(preview(true, false))
+    rerender(preview(false, false))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(useWorkspaceWorkbench.getState().tabs.map((tab) => tab.path)).toEqual(["first.md", "second.md"])
+
+    rerender(preview(true, true))
+    rerender(preview(false, false))
+    expect(await screen.findByRole("dialog", { name: "second.md" })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(useWorkspaceWorkbench.getState().tabs.map((tab) => tab.path)).toEqual(["first.md"])
+  })
+
+  it("opens a new narrow preview on request and returns focus after dismissal", async () => {
+    useWorkspaceWorkbench.getState().openFile("th_1", "pinned.md", { pin: true })
+    render(
+      <WorkspaceFilePreview workbench={{ wide: false, visible: false }}>
+        <MemoMarkdown text="Saved notes/a.md." />
+      </WorkspaceFilePreview>,
+    )
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    const link = screen.getByRole("button", { name: "Preview notes/a.md" })
+    link.focus()
+    fireEvent.click(link)
+    expect(await screen.findByRole("dialog", { name: "a.md" })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+    await waitFor(() => expect(link).toHaveFocus())
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(useWorkspaceWorkbench.getState().tabs.map((tab) => tab.path)).toEqual(["pinned.md"])
+  })
+
+  it("does not transfer a visible tab into a different conversation when narrowing", () => {
+    const store = useWorkspaceWorkbench.getState()
+    store.openFile("th_1", "notes.md", { pin: true })
+    const preview = (wide: boolean) => (
+      <WorkspaceFilePreview workbench={{ wide, visible: wide }}><div /></WorkspaceFilePreview>
+    )
+    const { rerender } = render(preview(true))
+
+    act(() => {
+      useApp.setState({ activeId: "th_2" })
+      store.openFile("th_2", "notes.md", { pin: true })
+      rerender(preview(false))
+    })
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(useWorkspaceWorkbench.getState().tabs[0]).toMatchObject({ threadId: "th_2", path: "notes.md" })
   })
 })
 

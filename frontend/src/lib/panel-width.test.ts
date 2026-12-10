@@ -35,6 +35,13 @@ describe("panel width & workbench viewport helpers", () => {
     expect(clampPanelWidth(1200, 1280)).toBe(832)
   })
 
+  it("leaves room for the conversation beside a docked panel and the list", () => {
+    expect(panelMaxWidth(1280, 480)).toBe(440)
+    expect(panelMaxWidth(1280, 252)).toBe(668)
+    expect(panelMaxWidth(WORKBENCH_VIEWPORT_MIN, 480)).toBe(PANEL_WIDTH_MIN)
+    expect(panelMaxWidth(1024, 480)).toBe(panelMaxWidth(1024))
+  })
+
   it("distinguishes desktop workbench and narrow fallback viewports", () => {
     expect(WORKBENCH_VIEWPORT_MIN).toBe(1120)
     expect(isWorkbenchViewport(WORKBENCH_VIEWPORT_MIN)).toBe(true)
@@ -91,6 +98,20 @@ describe("panel width & workbench viewport helpers", () => {
         viewportWidth: 1280,
       }),
     ).toBe(352)
+  })
+
+  it("temporarily clamps saved widths without replacing the preference", () => {
+    writePanelWidth(650)
+    writeWorkbenchPanelWidth(800)
+    const widths = {
+      compactWidth: readPanelWidth(),
+      workbenchWidth: readWorkbenchPanelWidth(),
+      viewportWidth: 1280,
+      sidebarWidth: 480,
+    }
+    expect(resolvePanelWidth({ ...widths, inFileWorkbench: false })).toBe(440)
+    expect(resolvePanelWidth({ ...widths, inFileWorkbench: true })).toBe(440)
+    expect(resolvePanelWidth({ ...widths, sidebarWidth: 48, inFileWorkbench: true })).toBe(800)
   })
 
   it("formats and appends @path file references without stripping filename whitespace", () => {

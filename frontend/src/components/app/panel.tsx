@@ -1,7 +1,7 @@
 import { toolDisplayName } from "@/lib/i18n"
 import { useTaskPanels } from "@/store/task-panels"
 import { Bot, ArrowDownNarrowWide, ArrowLeft, ArrowUpNarrowWide, ChevronDown } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { AgentPromptButton } from "@/components/app/agent-prompt"
 import { AgentFailure } from "@/components/app/agent-failure"
@@ -158,6 +158,18 @@ export function RightPanel({
     window.addEventListener("resize", onResize)
     return () => window.removeEventListener("resize", onResize)
   }, [])
+  const panelRef = useRef<HTMLElement>(null)
+  const [sidebarWidth, setSidebarWidth] = useState(0)
+  useLayoutEffect(() => {
+    // The list and its collapsed rail share this box, including during a drag.
+    const sidebar = panelRef.current?.parentElement?.querySelector(":scope > [data-workspace-sidebar]")
+    if (!sidebar) return
+    const measure = () => setSidebarWidth(sidebar.getBoundingClientRect().width)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(sidebar, { box: "border-box" })
+    return () => observer.disconnect()
+  }, [])
   const workbenchThreadId = useWorkspaceWorkbench((s) => s.threadId)
   const workbenchTabs = useWorkspaceWorkbench((s) => s.tabs)
   const workbenchActiveTabId = useWorkspaceWorkbench((s) => s.activeTabId)
@@ -173,16 +185,15 @@ export function RightPanel({
     () => isWorkbenchViewport(viewportWidth),
   )
   const inFileWorkbench = visibleTab === "files" && workbenchViewport && Boolean(activeFileTab)
-  const [compactWidth, setCompactWidth] = useState(() => readPanelWidth(viewportWidth))
-  const [workbenchWidth, setWorkbenchWidth] = useState<number | undefined>(() =>
-    readWorkbenchPanelWidth(viewportWidth),
-  )
-  const maxWidth = panelMaxWidth(viewportWidth)
+  const [compactWidth, setCompactWidth] = useState(readPanelWidth)
+  const [workbenchWidth, setWorkbenchWidth] = useState(readWorkbenchPanelWidth)
+  const maxWidth = panelMaxWidth(viewportWidth, sidebarWidth)
   const width = resolvePanelWidth({
     inFileWorkbench,
     compactWidth,
     workbenchWidth,
     viewportWidth,
+    sidebarWidth,
   })
   const prevWidthRef = useRef(width)
   useEffect(() => {
@@ -208,6 +219,7 @@ export function RightPanel({
     // No overflow clip here: the resize strip hangs 4px over the transcript,
     // and clipping it left a drag there selecting transcript text instead.
     <aside
+      ref={panelRef}
       data-testid="side-panel" data-slot="side-panel"
       className="relative flex h-full min-w-0 shrink-0 flex-col border-l border-border bg-card"
       style={{ width }}

@@ -263,6 +263,7 @@ function AppShell() {
   }, [traceRequest, showInspector])
   const trafficLights = desktopShell() && isMac()
   const side = useSideChatScope(activeId)
+  const inlineFilesVisible = wideWorkspace && panelOpen && !side.shown && panelTab === "files"
 
   const togglePanel = useCallback(() => {
     const chat = useSideChat.getState()
@@ -421,7 +422,7 @@ function AppShell() {
         Boolean(projectDialog) ||
         Boolean(doomedProject) ||
         useApp.getState().scheduleInboxOpen
-      if (e.key === "Escape" && !findOpen && !dialogOpen && panelOpen && !side.shown && panelTab === "files" && dismissWorkbenchOnEscape(e.target, activeId)) {
+      if (e.key === "Escape" && !findOpen && !dialogOpen && inlineFilesVisible && dismissWorkbenchOnEscape(e.target, activeId)) {
         e.preventDefault()
         return
       }
@@ -464,14 +465,12 @@ function AppShell() {
     closeFind,
     doomedProject,
     findOpen,
+    inlineFilesVisible,
     nextFind,
     openFind,
     paletteOpen,
-    panelOpen,
-    panelTab,
     projectDialog,
     selectFindQuery,
-    side.shown,
     startThread,
     togglePanel,
     toggleSidebar,
@@ -480,7 +479,9 @@ function AppShell() {
   ])
 
   return (
-    <WorkspaceFilePreview workbench onOpenWorkbench={() => showInspector("files")} onCiteFile={citeWorkspaceFile}>
+    <WorkspaceFilePreview
+      workbench={{ wide: wideWorkspace, visible: inlineFilesVisible, open: () => showInspector("files") }}
+      onCiteFile={citeWorkspaceFile}>
     <>
       <SettingsIdleChrome>
       <AppHeader

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { FilePreviewDialog } from "@/components/app/file-preview"
 import {
@@ -9,12 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { api } from "@/lib/api"
-import {
-  isWorkbenchViewport,
-  WORKBENCH_VIEWPORT_QUERY,
-} from "@/lib/panel-width"
 import type { FileLocation } from "@/lib/types"
-import { useMediaQuery } from "@/lib/use-media-query"
 import { useT } from "@/lib/use-t"
 import { chooseWorkspaceFile } from "@/lib/workspace-file-ref"
 import { useApp } from "@/store/app"
@@ -37,72 +32,69 @@ function taskPreviewLocation(): FileLocation | undefined {
   return undefined
 }
 
-/** One preview entry point for the file tree and for paths named in the conversation.
- *  When `workbench` is enabled on wide viewports (>= 768px), files open inside the
- *  non-blocking right-panel workbench; narrow viewports and full-screen expansion
- *  render the existing WidePreviewDialog modal. */
+/** The file tree and conversation links share the inline and full-screen preview. */
 export function WorkspaceFilePreview({
-  workbench = false,
-  onOpenWorkbench,
+  workbench,
   onCiteFile,
   children,
 }: {
-  workbench?: boolean
-  onOpenWorkbench?: () => void
+  workbench?: { wide: boolean; visible: boolean; open?: () => void }
   onCiteFile?: (path: string, location?: FileLocation) => void
   children: ReactNode
 }) {
   const threadId = useApp((s) => s.activeId)
   const canReveal = useApp((s) => Boolean(s.meta?.capabilities?.reveal))
-  const wideEnough = useMediaQuery(
-    WORKBENCH_VIEWPORT_QUERY,
-    () => (typeof window === "undefined" ? true : isWorkbenchViewport(window.innerWidth)),
-  )
+  const hasWorkbench = Boolean(workbench)
+  const wide = workbench?.wide ?? false
+  const inlineVisible = workbench?.visible ?? false
   const workbenchThreadId = useWorkspaceWorkbench((s) => s.threadId)
   const workbenchTabs = useWorkspaceWorkbench((s) => s.tabs)
   const workbenchActiveTabId = useWorkspaceWorkbench((s) => s.activeTabId)
   const workbenchExpanded = useWorkspaceWorkbench((s) => s.expanded)
 
   const [preview, setPreview] = useState<Preview>()
+  const [narrowPreviewTabId, setNarrowPreviewTabId] = useState<string>()
+  const previousInlineTabId = useRef<string | undefined>(undefined)
   const returnFocus = useRef<HTMLElement | null>(null)
   const keepReturnFocus = useRef(false)
   const ticket = useRef(0)
-  const openWorkbenchRef = useRef(onOpenWorkbench)
-  openWorkbenchRef.current = onOpenWorkbench
-  const wideEnoughRef = useRef(wideEnough)
-  wideEnoughRef.current = wideEnough
+  const workbenchRef = useRef(workbench)
+  workbenchRef.current = workbench
 
   useEffect(() => {
     ticket.current += 1
     setPreview(undefined)
-    if (workbench) useWorkspaceWorkbench.getState().syncThread(threadId)
-  }, [threadId, workbench])
+    setNarrowPreviewTabId(undefined)
+    if (hasWorkbench) useWorkspaceWorkbench.getState().syncThread(threadId)
+  }, [threadId, hasWorkbench])
 
   // Restore focus to the opener (e.g. file-tree) once closing the last workbench
   // tab commits the render that makes the tree visible again.
   const prevWorkbench = useRef({ threadId, count: 0 })
-  const currentTabCount = workbench && threadId && workbenchThreadId === threadId ? workbenchTabs.length : 0
+  const currentTabCount = hasWorkbench && threadId && workbenchThreadId === threadId ? workbenchTabs.length : 0
   useEffect(() => {
     const prev = prevWorkbench.current
     prevWorkbench.current = { threadId, count: currentTabCount }
-    if (!workbench) return
+    if (!hasWorkbench) return
     if (prev.threadId === threadId && prev.count > 0 && currentTabCount === 0) {
       const target = returnFocus.current
       returnFocus.current = null
       if (target?.isConnected) target.focus()
     }
-  }, [workbench, threadId, currentTabCount])
+  }, [hasWorkbench, threadId, currentTabCount])
 
   const commitOpen = useCallback(
     (id: string, resolved: string, location?: FileLocation, pin?: boolean, keepTree?: boolean) => {
-      if (workbench) {
-        useWorkspaceWorkbench.getState().openFile(id, resolved, { location, pin, keepTree })
-        if (wideEnoughRef.current) openWorkbenchRef.current?.()
+      const currentWorkbench = workbenchRef.current
+      if (currentWorkbench) {
+        const tab = useWorkspaceWorkbench.getState().openFile(id, resolved, { location, pin, keepTree })
+        if (currentWorkbench.wide) currentWorkbench.open?.()
+        else setNarrowPreviewTabId(tab.id)
         return
       }
       setPreview({ threadId: id, path: resolved, location })
     },
-    [workbench],
+    [],
   )
 
   const open = useCallback<OpenWorkspaceFile>(async (path, options) => {
@@ -111,7 +103,7 @@ export function WorkspaceFilePreview({
     const mine = ++ticket.current
     keepReturnFocus.current = false
     if (options?.returnFocus) returnFocus.current = options.returnFocus
-    else if (!workbench) returnFocus.current = null
+    else if (!hasWorkbench) returnFocus.current = null
     const location = previewLocation(options)
     let resolved = path
     if (!options?.listed && !useApp.getState().files.some((file) => !file.dir && file.path === path)) {
@@ -130,7 +122,7 @@ export function WorkspaceFilePreview({
     }
     if (mine !== ticket.current || useApp.getState().activeId !== id) return
     commitOpen(id, resolved, location, options?.pin, Boolean(options?.listed))
-  }, [workbench, commitOpen])
+  }, [hasWorkbench, commitOpen])
 
   const shown = preview && preview.threadId === threadId ? preview : undefined
   const activeTab = workbench
@@ -139,7 +131,15 @@ export function WorkspaceFilePreview({
         threadId,
       )
     : undefined
-  const showWorkbenchModal = Boolean(workbench && activeTab && (workbenchExpanded || !wideEnough))
+  const activeTabId = activeTab?.id
+  // Only the same visible file should transfer across the breakpoint.
+  useLayoutEffect(() => {
+    const previous = previousInlineTabId.current
+    previousInlineTabId.current = wide && inlineVisible && !workbenchExpanded ? activeTabId : undefined
+    if (wide) setNarrowPreviewTabId(undefined)
+    else if (previous && previous === activeTabId) setNarrowPreviewTabId(previous)
+  }, [activeTabId, inlineVisible, wide, workbenchExpanded])
+  const showNarrowPreview = !wide && narrowPreviewTabId !== undefined && narrowPreviewTabId === activeTabId
 
   const restoreFocus = () => {
     const target = returnFocus.current
@@ -184,7 +184,7 @@ export function WorkspaceFilePreview({
           onReturnFocus={restoreFocus}
         />
       ) : null}
-      {showWorkbenchModal && activeTab ? (
+      {activeTab && (workbenchExpanded || showNarrowPreview) ? (
         <FilePreviewDialog
           key={activeTab.id}
           threadId={activeTab.threadId}
@@ -197,6 +197,7 @@ export function WorkspaceFilePreview({
           onCite={onCiteFile}
           onClose={() => {
             const store = useWorkspaceWorkbench.getState()
+            setNarrowPreviewTabId(undefined)
             if (store.expanded) {
               store.setExpanded(false)
             } else {
@@ -205,7 +206,9 @@ export function WorkspaceFilePreview({
           }}
           onReturnFocus={() => {
             const store = useWorkspaceWorkbench.getState()
-            if (store.tabs.length === 0) restoreFocus()
+            if (useApp.getState().activeId === activeTab.threadId && (showNarrowPreview || store.tabs.length === 0)) {
+              restoreFocus()
+            }
           }}
         />
       ) : null}

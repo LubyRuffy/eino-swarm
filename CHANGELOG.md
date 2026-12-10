@@ -58,11 +58,13 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
   the conversation) now preview workspace files in a non-blocking multi-tab
   workbench inside the right-hand **Files** panel instead of a modal dialog,
   keeping the conversation and composer usable side by side. Single-click reuses
-  a preview tab, double-click or pinning keeps multiple tabs open, a toggleable
-  split file tree stays beside the preview, and the toolbar adds scope-aware
-  `@path` composer citation and full-screen expansion while narrower windows
-  keep the modal fallback and the native desktop app hides the browser download
-  button in favor of **Show in file manager**.
+  a preview tab, double-click or pinning keeps multiple tabs open, and arrow
+  keys move focus and selection between file tabs. A toggleable split file tree
+  stays beside the preview, and the toolbar adds scope-aware `@path` composer
+  citation and full-screen expansion. The docked panel reserves space for the
+  conversation. Narrowing the window transfers a visible preview to the modal
+  and leaves background tabs hidden. The native desktop app offers **Show in
+  file manager**, and Web mode offers **Download**.
 - Settings uses one content column, grouping rhythm and control alignment across
   every category, with section glyphs beside the existing text names. Optional AI
   features switch inline; voice input and read aloud expand in place and stay on
