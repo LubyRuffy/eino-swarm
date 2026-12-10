@@ -54,12 +54,13 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Changed
 
-- Desktop and wide Web windows (`>= 768px`) now preview workspace files in a
-  non-blocking multi-tab workbench inside the right-hand **Files** panel instead
-  of a modal dialog, keeping the conversation and composer usable side by side.
-  Single-click reuses a preview tab, double-click or pinning keeps multiple tabs
-  open, a toggleable split file tree can sit beside the preview, and the toolbar
-  adds `@path` composer citation and full-screen expansion while narrow windows
+- Desktop and wide Web windows (`>= 1120px`, where the side panel docks beside
+  the conversation) now preview workspace files in a non-blocking multi-tab
+  workbench inside the right-hand **Files** panel instead of a modal dialog,
+  keeping the conversation and composer usable side by side. Single-click reuses
+  a preview tab, double-click or pinning keeps multiple tabs open, a toggleable
+  split file tree stays beside the preview, and the toolbar adds scope-aware
+  `@path` composer citation and full-screen expansion while narrower windows
   keep the modal fallback and the native desktop app hides the browser download
   button in favor of **Show in file manager**.
 - Settings uses one content column, grouping rhythm and control alignment across

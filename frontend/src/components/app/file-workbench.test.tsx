@@ -104,19 +104,23 @@ describe("Right-panel multi-tab file workbench", () => {
   it("opens preview tabs inline, pins via button or double-click, toggles split tree, cites and expands", async () => {
     const { onCiteFile, onOpenWorkbench } = renderWorkbench()
 
-    // Single click opens a preview (unpinned) tab inside the right panel, not a modal dialog.
+    // Single click from the file tree opens a preview tab while keeping the split tree visible
+    // so a real double-click gesture still hits the clicked row.
     fireEvent.click(screen.getByRole("treeitem", { name: "alpha.md" }))
     expect(onOpenWorkbench).toHaveBeenCalledTimes(1)
     const preview = await screen.findByTestId("file-preview")
     expect(within(preview).getByRole("heading", { name: "Heading alpha.md" })).toBeInTheDocument()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(screen.getByTestId("panel-files-count")).toHaveTextContent("1")
+    expect(screen.getByTestId("workbench-tree-pane")).toBeInTheDocument()
 
     const tabs = screen.getAllByTestId("workbench-tab")
     expect(tabs).toHaveLength(1)
     expect(tabs[0]).toHaveAttribute("data-pinned", "false")
 
-    // Toggle split tree open and single-click another file -> reuses preview tab.
+    // Toggle split tree closed and back open, then single-click another file -> reuses preview tab.
+    fireEvent.click(screen.getByTestId("workbench-toggle-tree"))
+    expect(screen.queryByTestId("workbench-tree-pane")).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId("workbench-toggle-tree"))
     expect(screen.getByTestId("workbench-tree-pane")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("treeitem", { name: "beta.ts" }))
@@ -138,9 +142,9 @@ describe("Right-panel multi-tab file workbench", () => {
     expect(screen.getAllByTestId("workbench-tab")).toHaveLength(3)
     expect(screen.getAllByTestId("workbench-tab")[2]).toHaveAttribute("data-pinned", "true")
 
-    // Cite button inserts @path without closing the tab.
+    // Cite button inserts @path with its location without closing the tab.
     fireEvent.click(screen.getByRole("button", { name: "Cite @path in message" }))
-    expect(onCiteFile).toHaveBeenCalledWith("gamma.md")
+    expect(onCiteFile).toHaveBeenCalledWith("gamma.md", undefined)
     expect(screen.getAllByTestId("workbench-tab")).toHaveLength(3)
 
     // Full-screen expand opens exactly one data-testid="file-preview" inside the dialog,
@@ -167,8 +171,8 @@ describe("Right-panel multi-tab file workbench", () => {
     expect(screen.queryByTestId("file-preview")).not.toBeInTheDocument()
   })
 
-  it("falls back to the full-screen modal on narrow (< 768px) viewports", async () => {
-    setViewport(640)
+  it("falls back to the full-screen modal below the docked side-panel breakpoint (< 1120px)", async () => {
+    setViewport(1024)
     render(
       <WorkspaceFilePreview workbench>
         <FilesTab
@@ -187,5 +191,39 @@ describe("Right-panel multi-tab file workbench", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
     expect(screen.getByTestId("file-preview")).toBeInTheDocument()
     expect(await screen.findByRole("heading", { name: "Heading alpha.md" })).toBeInTheDocument()
+  })
+
+  it("keeps the clicked row visible across an initial double-click and forwards project scope on cite", async () => {
+    const onCiteFile = vi.fn()
+    render(
+      <WorkspaceFilePreview workbench onCiteFile={onCiteFile}>
+        <RightPanel
+          tab="files"
+          onTabChange={vi.fn()}
+          transcript={emptyTranscript()}
+          onSelectAgent={vi.fn()}
+          files={files}
+          workspace="/work/my-proj"
+          fileScope="project"
+          fileView={{ root: "proj-root", isolated: false, has_project: true }}
+          turns={[]}
+          threadId="th_wb"
+          onUpload={vi.fn().mockResolvedValue(undefined)}
+          onDeleteFile={vi.fn()}
+          onRefreshFiles={vi.fn()}
+          onReveal={vi.fn()}
+          onCiteFile={onCiteFile}
+        />
+      </WorkspaceFilePreview>,
+    )
+    const row = screen.getByRole("treeitem", { name: "alpha.md" })
+    fireEvent.click(row)
+    expect(screen.getByTestId("workbench-tree-pane")).toBeInTheDocument()
+    fireEvent.click(row)
+    fireEvent.doubleClick(row)
+    await screen.findByRole("heading", { name: "Heading alpha.md" })
+    expect(screen.getByTestId("workbench-tab")).toHaveAttribute("data-pinned", "true")
+    fireEvent.click(screen.getByRole("button", { name: "Cite @path in message" }))
+    expect(onCiteFile).toHaveBeenCalledWith("alpha.md", { scope: "project", root: "proj-root" })
   })
 })

@@ -470,22 +470,23 @@ test("opens multiple files in the right-panel workbench beside the composer, tog
   await page.getByTestId("side-panel").getByRole("button", { name: "Refresh", exact: true }).click()
   await expect(tree.getByRole("treeitem", { name: "second.ts", exact: true })).toBeVisible()
 
-  // Single click opens a preview tab in the right panel without blocking the composer.
-  await tree.getByRole("treeitem", { name: "first.md", exact: true }).click()
+  // Double-click from 0 open tabs keeps the split tree visible through the gesture and pins first.md.
+  await tree.getByRole("treeitem", { name: "first.md", exact: true }).dblclick()
   const preview = page.getByTestId("file-preview")
   await expect(preview.getByRole("heading", { name: "First document", exact: true })).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page.getByTestId("workbench-tree-pane")).toBeVisible()
   const composerInput = page.getByTestId("composer-input")
   await expect(composerInput).toBeVisible()
   await composerInput.fill("Reviewing side by side")
   await expect(composerInput).toHaveValue("Reviewing side by side")
 
-  // Toggle split tree open and pin first.md, then open second.ts as a second tab.
+  // Toggle split tree closed and back open; verify first.md is pinned, then open second.ts as a second tab.
+  await page.getByTestId("workbench-toggle-tree").click()
+  await expect(page.getByTestId("workbench-tree-pane")).toHaveCount(0)
   await page.getByTestId("workbench-toggle-tree").click()
   await expect(page.getByTestId("workbench-tree-pane")).toBeVisible()
   const firstTab = page.getByTestId("workbench-tab").first()
-  await expect(firstTab).toHaveAttribute("data-pinned", "false")
-  await firstTab.getByTestId("workbench-tab-pin").click()
   await expect(firstTab).toHaveAttribute("data-pinned", "true")
 
   await tree.getByRole("treeitem", { name: "second.ts", exact: true }).click()

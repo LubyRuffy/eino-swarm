@@ -47,7 +47,7 @@ import { liveWorkers } from "@/lib/transcript"
 import { terminalShortcut, terminalTarget } from "@/lib/terminal"
 import { officialModelLock, showLoginGate } from "@/lib/account-models"
 import { isWelcomePane, visibleManagerBlockCount } from "@/lib/welcome"
-import type { Project, SkillInfo } from "@/lib/types"
+import type { FileLocation, Project, SkillInfo } from "@/lib/types"
 import { startSidebarSync } from "@/lib/sidebar-sync"
 import { observeSystemTheme } from "@/lib/system-theme"
 import { askingThreadIds } from "@/lib/thread-title"
@@ -65,9 +65,9 @@ import { stopIsPending } from "@/store/app-turn-controls"
 import { useSideChat } from "@/store/app-side-chat"
 import { canCorrectWorkRecords, useGraphCorrections } from "@/store/graph-corrections"
 import { useTraceFocus } from "@/store/trace-focus"
-import { useProjects } from "@/store/projects"
+import { useProjects, projectOf } from "@/store/projects"
 import { useTerminal } from "@/store/terminal"
-import { dismissWorkbenchOnEscape, useWorkspaceWorkbench } from "@/store/workspace-workbench"
+import { dismissWorkbenchOnEscape } from "@/store/workspace-workbench"
 import { openSettings, useCoveredTranscript, useSettingsSheet } from "@/store/settings-sheet"
 import { errorMessage, toastError, useToasts } from "@/store/toasts"
 
@@ -228,8 +228,7 @@ function AppShell() {
     s.activeId !== s.freshThreadId || s.status.running || s.transcript.running ||
     visibleManagerBlockCount(s.transcript) > 0 || s.historyHasMore || liveWorkers(s.transcript) > 0
   )))
-  const workbenchOpen = useWorkspaceWorkbench((s) => Boolean(activeId && s.threadId === activeId && s.tabs.length > 0 && !s.expanded))
-  const panelOpen = panelOpenFor(panelChoice, activeId, (wideWorkspace && (showThreadInspector || scheduledPane)) || (panelTab === "files" && workbenchOpen))
+  const panelOpen = panelOpenFor(panelChoice, activeId, wideWorkspace && (showThreadInspector || scheduledPane))
   // ⌘\ right after ⌘N lands before the new thread has an id; hold the pick
   // until creation has opened that thread.
   const creatingThread = useApp((s) => s.creatingThread)
@@ -310,10 +309,17 @@ function AppShell() {
     [focusComposer],
   )
 
-  const citeWorkspaceFile = useCallback((path: string) => {
-    if (!formatFileReference(path)) return
+  const citeWorkspaceFile = useCallback((path: string, location?: FileLocation) => {
+    const app = useApp.getState()
+    const thread = app.threads.find(({ id }) => id === app.activeId)
+    const project = projectOf(useProjects.getState().projects, thread?.project_id)
+    const projectRoot = location?.scope === "project"
+      ? (project?.resolved_workdir || project?.workdir || (app.fileScope === "project" ? app.workspace : undefined))
+      : undefined
+    const opts = { location, projectRoot }
+    if (!formatFileReference(path, opts)) return
     const draft = currentComposerDraft()
-    void draft.load().then(() => draft.update({ text: appendFileReference(draft.getSnapshot().draft.text, path) })).catch(() => undefined)
+    void draft.load().then(() => draft.update({ text: appendFileReference(draft.getSnapshot().draft.text, path, opts) })).catch(() => undefined)
     focusComposer()
   }, [focusComposer])
 

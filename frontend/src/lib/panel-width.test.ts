@@ -36,8 +36,10 @@ describe("panel width & workbench viewport helpers", () => {
   })
 
   it("distinguishes desktop workbench and narrow fallback viewports", () => {
+    expect(WORKBENCH_VIEWPORT_MIN).toBe(1120)
     expect(isWorkbenchViewport(WORKBENCH_VIEWPORT_MIN)).toBe(true)
     expect(isWorkbenchViewport(WORKBENCH_VIEWPORT_MIN - 1)).toBe(false)
+    expect(isWorkbenchViewport(1024)).toBe(false)
   })
 
   it("persists compact and workbench widths independently", () => {
@@ -91,9 +93,18 @@ describe("panel width & workbench viewport helpers", () => {
     ).toBe(352)
   })
 
-  it("formats and appends @path file references cleanly", () => {
+  it("formats and appends @path file references without stripping filename whitespace", () => {
     expect(formatFileReference("src/main.go")).toBe("@src/main.go")
     expect(formatFileReference("notes/design draft.md")).toBe('@"notes/design draft.md"')
+    expect(formatFileReference("results/report.md ")).toBe('@"results/report.md "')
+    expect(formatFileReference("results/report.md")).toBe("@results/report.md")
+    expect(formatFileReference(" leading.txt")).toBe('@" leading.txt"')
+    expect(formatFileReference("report.md", { location: { scope: "project" }, projectRoot: "/work/my-proj" }))
+      .toBe("@/work/my-proj/report.md")
+    expect(formatFileReference("report.md ", { location: { scope: "project" }, projectRoot: "/work/my proj/" }))
+      .toBe('@"/work/my proj/report.md "')
+    expect(formatFileReference("report.md", { location: { scope: "project" } }))
+      .toBe("@project:report.md")
     expect(appendFileReference("", "src/main.go")).toBe("@src/main.go ")
     expect(appendFileReference("Please review", "src/main.go")).toBe("Please review @src/main.go ")
     expect(appendFileReference("Check ", "notes/my file.md")).toBe('Check @"notes/my file.md" ')

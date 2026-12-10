@@ -15,6 +15,9 @@ export type WorkbenchTreePreference = "auto" | "shown" | "hidden"
 type OpenOptions = {
   location?: FileLocation
   pin?: boolean
+  /** Keep the split tree visible when opening from the file tree so a real
+   *  double-click's second click still lands on the clicked row. */
+  keepTree?: boolean
 }
 
 type WorkbenchState = {
@@ -97,9 +100,16 @@ export const useWorkspaceWorkbench = create<WorkbenchState>((set, get) => ({
     set((state) => {
       const sameThread = state.threadId === threadId
       const currentTabs = sameThread ? state.tabs : []
+      const pref: WorkbenchTreePreference = sameThread ? state.treePreference : "auto"
+      const revealTree = Boolean(options?.keepTree) && pref !== "hidden"
+      const treeUpdate = revealTree
+        ? { showTree: true }
+        : sameThread
+          ? {}
+          : { showTree: false, treePreference: "auto" as WorkbenchTreePreference }
       const base = sameThread
-        ? {}
-        : { showTree: false, treePreference: "auto" as WorkbenchTreePreference, expanded: false }
+        ? treeUpdate
+        : { ...treeUpdate, treePreference: "auto" as WorkbenchTreePreference, expanded: false }
       const existingIndex = currentTabs.findIndex((tab) => tab.id === id)
       if (existingIndex >= 0) {
         const existing = currentTabs[existingIndex]

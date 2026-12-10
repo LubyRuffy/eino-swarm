@@ -112,7 +112,7 @@ export function RightPanel({
   onDeleteFile: (path: string) => void
   onRefreshFiles: () => void
   onReveal: (path?: string, location?: FileLocation) => void
-  onCiteFile?: (path: string) => void
+  onCiteFile?: (path: string, location?: FileLocation) => void
   loadedDirs?: readonly string[]
   dirErrors?: Record<string, string>
   onOpenDir?: (path: string) => void

@@ -858,8 +858,9 @@ app hides browser download buttons and keeps **Show in file manager** because
 files are already local). In the desktop app the toolbar
 opens the workspace in the file manager. The selected directory keeps a button
 to open that folder. Click a file or press Enter to preview it in the right-hand
-**Files** workbench without blocking the conversation or composer (narrow
-viewports under 768 px fall back to the full-screen preview modal). Single-click
+**Files** workbench without blocking the conversation or composer (narrower
+viewports under 1120 px, where the side panel overlays the conversation, fall
+back to the full-screen preview modal). Single-click
 reuses an italic preview tab; double-clicking a file, clicking the pin icon, or
 double-clicking a tab pins it so multiple files stay open side by side in the tab
 strip (wheel scrolling, middle-click close, and `⌘W`/`Ctrl+W` inside the

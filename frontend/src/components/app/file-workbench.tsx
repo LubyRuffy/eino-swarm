@@ -45,7 +45,7 @@ export type FileWorkbenchProps = {
   enabled: boolean
   canReveal: boolean
   onRevealFile: (path: string, location?: FileLocation) => void
-  onCiteFile?: (path: string) => void
+  onCiteFile?: (path: string, location?: FileLocation) => void
   /** Persistent FilesTab instance so folder expansion, filter and keyboard
    *  focus survive entering and leaving preview mode. */
   tree: ReactNode

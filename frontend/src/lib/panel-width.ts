@@ -1,3 +1,6 @@
+import { WIDE_WORKSPACE_MIN, WIDE_WORKSPACE_QUERY } from "@/lib/breakpoints"
+import type { FileLocation } from "@/lib/types"
+
 /** Right-panel width persistence, dynamic viewport limits, and workbench
  *  responsive helpers. Mirrors the lightweight storage model of sidebar-width.ts. */
 
@@ -6,12 +9,13 @@ export const PANEL_WIDTH_MIN = 280
 export const PANEL_WIDTH_MAX_CAP = 960
 export const PANEL_WIDTH_MAX_RATIO = 0.65
 export const PANEL_PREVIEW_AUTO_MIN = 540
-export const PANEL_PREVIEW_AUTO_TARGET = 560
+export const PANEL_PREVIEW_AUTO_TARGET = 620
 
-/** Viewports at or above this width host the non-blocking right-panel file
- *  workbench; narrower viewports fall back to the full-screen preview dialog. */
-export const WORKBENCH_VIEWPORT_MIN = 768
-export const WORKBENCH_VIEWPORT_QUERY = `(min-width: ${WORKBENCH_VIEWPORT_MIN}px)`
+/** Align the inline right-panel file workbench with the shell's docked
+ *  side-panel breakpoint (1120px). Below this width the side panel overlays the
+ *  transcript, so file previews use the full-screen dialog fallback instead. */
+export const WORKBENCH_VIEWPORT_MIN = WIDE_WORKSPACE_MIN
+export const WORKBENCH_VIEWPORT_QUERY = WIDE_WORKSPACE_QUERY
 
 /** Auto-expand the split file tree when the panel is dragged wide enough, and
  *  auto-collapse it when dragged narrow so the preview stays readable. */
@@ -96,16 +100,41 @@ export function resolvePanelWidth(options: {
   return clampPanelWidth(target, viewportWidth)
 }
 
-/** Format a workspace relative path for insertion into the main composer. */
-export function formatFileReference(path: string): string {
-  const trimmed = path.trim()
-  if (!trimmed) return ""
-  return /\s/.test(trimmed) ? `@"${trimmed.replaceAll('"', '\\"')}"` : `@${trimmed}`
+export type FileReferenceOptions = {
+  location?: FileLocation
+  /** Resolved project root directory used to disambiguate project-scoped files
+   *  from same-named files under the task workspace. */
+  projectRoot?: string
+}
+
+function joinRootPath(root: string, relPath: string): string {
+  const sep = root.includes("\\") && !root.includes("/") ? "\\" : "/"
+  const base = root.endsWith("/") || root.endsWith("\\") ? root.slice(0, -1) : root
+  return `${base}${sep}${relPath}`
+}
+
+/** Format a workspace path for insertion into the main composer without
+ *  stripping significant leading or trailing filename whitespace. */
+export function formatFileReference(path: string, options?: FileReferenceOptions): string {
+  if (path.length === 0) return ""
+  const qualified = options?.location?.scope === "project"
+    ? options.projectRoot
+      ? joinRootPath(options.projectRoot, path)
+      : `project:${path}`
+    : path
+  const needsQuote = /\s|"/.test(qualified)
+  return needsQuote
+    ? `@"${qualified.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
+    : `@${qualified}`
 }
 
 /** Append an @path reference to existing draft text with clean spacing. */
-export function appendFileReference(draftText: string, path: string): string {
-  const ref = formatFileReference(path)
+export function appendFileReference(
+  draftText: string,
+  path: string,
+  options?: FileReferenceOptions,
+): string {
+  const ref = formatFileReference(path, options)
   if (!ref) return draftText
   if (!draftText) return `${ref} `
   const separator = /\s$/.test(draftText) ? "" : " "

@@ -28,7 +28,7 @@ export type FilePreviewPaneProps = {
   canReveal: boolean
   onReveal: (path: string) => void
   onExpand?: () => void
-  onCite?: (path: string) => void
+  onCite?: (path: string, location?: FileLocation) => void
   onClose?: () => void
   showPathBar?: boolean
   testId?: string
@@ -95,7 +95,7 @@ export function FilePreviewPane({
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => onCite(path)}
+              onClick={() => onCite(path, location)}
               title={t("files.citePath")}
               aria-label={t("files.citePath")}
             >
@@ -170,7 +170,7 @@ export function FilePreviewDialog({ threadId, path, location, canReveal, onRevea
   location?: FileLocation
   canReveal: boolean
   onReveal: (path: string) => void
-  onCite?: (path: string) => void
+  onCite?: (path: string, location?: FileLocation) => void
   onClose: () => void
   onReturnFocus: () => void
 }) {

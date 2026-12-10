@@ -36,6 +36,7 @@ import {
 } from "@/lib/file-tree"
 import type { FileEntry, FileLocation, FileScope, FileView } from "@/lib/types"
 import { desktopShell } from "@/lib/shell"
+import { isWorkbenchViewport } from "@/lib/panel-width"
 import { cn, formatBytes } from "@/lib/utils"
 import { useT } from "@/lib/use-t"
 
@@ -93,6 +94,13 @@ export function FilesTab({
   const inputRef = useRef<HTMLInputElement>(null)
   const treeRef = useRef<HTMLDivElement>(null)
   const userTouched = useRef(false)
+  const pendingClickOpen = useRef<{ timer: number; path: string } | null>(null)
+  const clearPendingClickOpen = () => {
+    if (pendingClickOpen.current) {
+      window.clearTimeout(pendingClickOpen.current.timer)
+      pendingClickOpen.current = null
+    }
+  }
   const [filter, setFilter] = useState("")
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [focused, setFocused] = useState<string>()
@@ -116,11 +124,14 @@ export function FilesTab({
   const filtering = query.length > 0
 
   useEffect(() => {
+    clearPendingClickOpen()
     userTouched.current = false
     setFilter("")
     setFocused(undefined)
     setPreview(undefined)
   }, [threadId])
+
+  useEffect(() => () => clearPendingClickOpen(), [])
 
   useEffect(() => {
     if (!userTouched.current) {
@@ -173,11 +184,35 @@ export function FilesTab({
   }
 
   const openFile = (path: string, pin = false) => {
+    clearPendingClickOpen()
     if (openWorkspaceFile) {
       void openWorkspaceFile(path, { listed: true, location, pin, returnFocus: treeRef.current })
       return
     }
     if (threadId) setPreview({ threadId, path })
+  }
+
+  const handleRowClickOpen = (path: string, detail: number) => {
+    // When opening the first workbench tab from the full-width tree, the panel
+    // widens and mounts the tab strip, shifting the clicked row's coordinates.
+    // Deferring a real single click briefly keeps the row stationary so a
+    // double-click's second click lands on the same row and pins the tab.
+    if (
+      detail === 1 &&
+      !compact &&
+      openWorkspaceFile &&
+      typeof window !== "undefined" &&
+      isWorkbenchViewport(window.innerWidth)
+    ) {
+      clearPendingClickOpen()
+      const timer = window.setTimeout(() => {
+        pendingClickOpen.current = null
+        openFile(path, false)
+      }, 220)
+      pendingClickOpen.current = { timer, path }
+      return
+    }
+    openFile(path, detail >= 2)
   }
 
   return (
@@ -316,6 +351,7 @@ export function FilesTab({
                   canReveal={canReveal}
                   onFocus={setFocused}
                   onToggle={applyToggle}
+                  onClickFile={handleRowClickOpen}
                   onOpen={openFile}
                   onReveal={onReveal}
                   onDelete={project ? undefined : setDoomed}
@@ -385,6 +421,7 @@ function FileRow({
   canReveal,
   onFocus,
   onToggle,
+  onClickFile,
   onOpen,
   onReveal,
   onDelete,
@@ -401,6 +438,7 @@ function FileRow({
   canReveal: boolean
   onFocus: (path: string) => void
   onToggle: (path: string) => void
+  onClickFile: (path: string, detail: number) => void
   onOpen: (path: string, pin?: boolean) => void
   onReveal: (path?: string) => void
   onDelete?: (path: string) => void
@@ -428,10 +466,10 @@ function FileRow({
         active && "font-medium",
       )}
       style={{ paddingLeft: 6 + depth * 12 }}
-      onClick={() => {
+      onClick={(e) => {
         onFocus(node.path)
         if (node.dir) onToggle(node.path)
-        else onOpen(node.path, false)
+        else onClickFile(node.path, e.detail)
       }}
       onDoubleClick={() => {
         if (node.dir) return

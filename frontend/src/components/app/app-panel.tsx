@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import { RightPanel, type PanelTab } from "./panel"
 import { api } from "@/lib/api"
 import { LIBRARY_ID } from "@/lib/library"
+import type { FileLocation } from "@/lib/types"
 import { useApp } from "@/store/app"
 import { projectOf, useProjects } from "@/store/projects"
 import { useCoveredTranscript } from "@/store/settings-sheet"
@@ -15,7 +16,7 @@ export function AppPanel({
   tab: PanelTab
   onTabChange: (tab: PanelTab) => void
   focusSkill?: { projectId: string; name?: string }
-  onCiteFile?: (path: string) => void
+  onCiteFile?: (path: string, location?: FileLocation) => void
 }) {
   const transcript = useCoveredTranscript()
   const selectedAgent = useApp((s) => s.selectedAgent)

@@ -49,7 +49,7 @@ export function WorkspaceFilePreview({
 }: {
   workbench?: boolean
   onOpenWorkbench?: () => void
-  onCiteFile?: (path: string) => void
+  onCiteFile?: (path: string, location?: FileLocation) => void
   children: ReactNode
 }) {
   const threadId = useApp((s) => s.activeId)
@@ -94,9 +94,9 @@ export function WorkspaceFilePreview({
   }, [workbench, threadId, currentTabCount])
 
   const commitOpen = useCallback(
-    (id: string, resolved: string, location?: FileLocation, pin?: boolean) => {
+    (id: string, resolved: string, location?: FileLocation, pin?: boolean, keepTree?: boolean) => {
       if (workbench) {
-        useWorkspaceWorkbench.getState().openFile(id, resolved, { location, pin })
+        useWorkspaceWorkbench.getState().openFile(id, resolved, { location, pin, keepTree })
         if (wideEnoughRef.current) openWorkbenchRef.current?.()
         return
       }
@@ -129,7 +129,7 @@ export function WorkspaceFilePreview({
       }
     }
     if (mine !== ticket.current || useApp.getState().activeId !== id) return
-    commitOpen(id, resolved, location, options?.pin)
+    commitOpen(id, resolved, location, options?.pin, Boolean(options?.listed))
   }, [workbench, commitOpen])
 
   const shown = preview && preview.threadId === threadId ? preview : undefined
