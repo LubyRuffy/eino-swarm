@@ -860,17 +860,21 @@ opens the workspace in the file manager. The selected directory keeps a button
 to open that folder. Click a file or press Enter to preview it in the right-hand
 **Files** workbench without blocking the conversation or composer. Below
 1120 px, opening a file or resizing with a visible preview uses the full-screen
-preview modal. Closing the inspector or switching its tab keeps file tabs in
-the background without opening a modal on resize. Single-click
+preview modal. Widening the window moves an open narrow preview into **Files**.
+Closing the inspector or switching its tab keeps file tabs in the background
+without opening a modal on resize. Single-click
 reuses an italic preview tab; double-clicking a file, clicking the pin icon, or
 double-clicking a tab pins it so multiple files stay open side by side in the tab
-strip. Left and Right move focus and selection between file tabs. Wheel
-scrolling, middle-click close, and `⌘W`/`Ctrl+W` inside the workbench are also
-supported. Use the **Files** toggle on the tab strip to show or
+strip. Left and Right move focus and selection between file tabs. Inside the
+workbench, `⌘W`/`Ctrl+W` closes the current file. If the shortcut removes
+the focused control, focus moves to the remaining selected tab or back to the
+tree after the last file closes. The tab strip also supports wheel scrolling
+and middle-click close. Use the **Files** toggle on the tab strip to show or
 hide the split directory tree beside the preview (wide panel drags expand it
-automatically and narrow drags collapse it). The preview toolbar adds **Cite
-`@path`** to insert the workspace-relative path into the composer, and **Open
-full-screen preview** to expand into the modal (pressing `Esc` returns to the
+automatically and narrow drags collapse it). **Cite `@path`** inserts a path
+into the composer. Task files use workspace-relative paths. A project file
+uses the project directory selected when that file was opened. **Open
+full-screen preview** expands into the modal (pressing `Esc` returns to the
 workbench with open tabs intact). The right panel auto-widens for reading,
 remembers its dragged width, and leaves at least 360 px for the conversation
 when docked. It restores its compact width once all file tabs are closed.

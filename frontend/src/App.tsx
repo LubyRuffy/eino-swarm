@@ -65,7 +65,7 @@ import { stopIsPending } from "@/store/app-turn-controls"
 import { useSideChat } from "@/store/app-side-chat"
 import { canCorrectWorkRecords, useGraphCorrections } from "@/store/graph-corrections"
 import { useTraceFocus } from "@/store/trace-focus"
-import { useProjects, projectOf } from "@/store/projects"
+import { useProjects } from "@/store/projects"
 import { useTerminal } from "@/store/terminal"
 import { dismissWorkbenchOnEscape } from "@/store/workspace-workbench"
 import { openSettings, useCoveredTranscript, useSettingsSheet } from "@/store/settings-sheet"
@@ -311,16 +311,9 @@ function AppShell() {
   )
 
   const citeWorkspaceFile = useCallback((path: string, location?: FileLocation) => {
-    const app = useApp.getState()
-    const thread = app.threads.find(({ id }) => id === app.activeId)
-    const project = projectOf(useProjects.getState().projects, thread?.project_id)
-    const projectRoot = location?.scope === "project"
-      ? (project?.resolved_workdir || project?.workdir || (app.fileScope === "project" ? app.workspace : undefined))
-      : undefined
-    const opts = { location, projectRoot }
-    if (!formatFileReference(path, opts)) return
+    if (!formatFileReference(path, location)) return
     const draft = currentComposerDraft()
-    void draft.load().then(() => draft.update({ text: appendFileReference(draft.getSnapshot().draft.text, path, opts) })).catch(() => undefined)
+    void draft.load().then(() => draft.update({ text: appendFileReference(draft.getSnapshot().draft.text, path, location) })).catch(() => undefined)
     focusComposer()
   }, [focusComposer])
 

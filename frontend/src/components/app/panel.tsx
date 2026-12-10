@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTranscriptFollow } from "@/lib/follow-scroll"
 import { MANAGER_ID, type AgentState, type TranscriptState } from "@/lib/transcript"
 import type { FileEntry, FileLocation, FileScope, FileView, Meta, Project, Turn, UsageSnapshot } from "@/lib/types"
+import { fileListingLocation } from "@/lib/file-tree"
 import {
   isWorkbenchViewport,
   PANEL_WIDTH_MIN,
@@ -206,10 +207,7 @@ export function RightPanel({
       setWorkbenchShowTree(false, "auto")
     }
   }, [inFileWorkbench, width, setWorkbenchShowTree])
-  const currentFileLocation: FileLocation | undefined =
-    fileScope === "project" || fileView?.root
-      ? { scope: fileScope ?? "task", root: fileView?.root }
-      : undefined
+  const currentFileLocation = fileListingLocation(fileScope ?? "task", workspace, fileView)
   const activeFilePath = activeFileTab && sameFileLocation(activeFileTab.location, currentFileLocation)
     ? activeFileTab.path
     : undefined

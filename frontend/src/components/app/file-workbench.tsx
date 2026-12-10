@@ -10,7 +10,7 @@ import {
   Pin,
   X,
 } from "lucide-react"
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react"
 
 import { FilePreviewPane } from "@/components/app/file-preview"
 import { Button } from "@/components/ui/button"
@@ -68,7 +68,7 @@ export function FileWorkbench({
   const expanded = useWorkspaceWorkbench((s) => s.expanded)
   const selectTab = useWorkspaceWorkbench((s) => s.selectTab)
   const pinTab = useWorkspaceWorkbench((s) => s.pinTab)
-  const closeTab = useWorkspaceWorkbench((s) => s.closeTab)
+  const removeTab = useWorkspaceWorkbench((s) => s.closeTab)
   const closeOtherTabs = useWorkspaceWorkbench((s) => s.closeOtherTabs)
   const closeAll = useWorkspaceWorkbench((s) => s.closeAll)
   const toggleTree = useWorkspaceWorkbench((s) => s.toggleTree)
@@ -80,9 +80,29 @@ export function FileWorkbench({
     threadId,
   )
   const hasWorkbench = enabled && Boolean(activeTab)
+  const workbenchRef = useRef<HTMLDivElement>(null)
+  const activeTriggerRef = useRef<HTMLButtonElement>(null)
+  const focusBeforeClose = useRef<Element | null>(null)
+
+  const closeTab = (id: string) => {
+    const workbench = workbenchRef.current
+    const focused = workbench?.ownerDocument.activeElement
+    focusBeforeClose.current = focused && workbench?.contains(focused) ? focused : null
+    removeTab(id)
+  }
+
+  useLayoutEffect(() => {
+    const focused = focusBeforeClose.current
+    focusBeforeClose.current = null
+    // A focused control that survived the close already has the right focus.
+    if (focused && !focused.isConnected && focused.ownerDocument.activeElement === focused.ownerDocument.body) {
+      activeTriggerRef.current?.focus({ preventScroll: true })
+    }
+  }, [tabs])
 
   return (
     <Tabs
+      ref={workbenchRef}
       value={activeTab ? encodeURIComponent(activeTab.id) : ""}
       onValueChange={(value) => selectTab(decodeURIComponent(value))}
       data-testid={hasWorkbench ? "file-workbench" : undefined}
@@ -100,6 +120,7 @@ export function FileWorkbench({
         <WorkbenchTabStrip
           tabs={threadTabs}
           activeTabId={activeTab.id}
+          activeTriggerRef={activeTriggerRef}
           showTree={showTree}
           onToggleTree={toggleTree}
           onPinTab={pinTab}
@@ -167,6 +188,7 @@ export function FileWorkbench({
 function WorkbenchTabStrip({
   tabs,
   activeTabId,
+  activeTriggerRef,
   showTree,
   onToggleTree,
   onPinTab,
@@ -176,6 +198,7 @@ function WorkbenchTabStrip({
 }: {
   tabs: readonly WorkbenchFileTab[]
   activeTabId: string
+  activeTriggerRef: RefObject<HTMLButtonElement | null>
   showTree: boolean
   onToggleTree: () => void
   onPinTab: (id: string) => void
@@ -185,17 +208,16 @@ function WorkbenchTabStrip({
 }) {
   const t = useT()
   const scrollerRef = useRef<HTMLDivElement>(null)
-  const activeElRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const el = activeElRef.current
+    const el = activeTriggerRef.current?.parentElement
     if (!el || typeof el.scrollIntoView !== "function") return
     try {
       el.scrollIntoView({ block: "nearest", inline: "nearest" })
     } catch {
       // jsdom or older engines may reject options.
     }
-  }, [activeTabId, tabs.length])
+  }, [activeTabId, activeTriggerRef, tabs.length])
 
   return (
     <div className="flex h-9 shrink-0 items-stretch border-b border-border bg-muted/25">
@@ -231,10 +253,13 @@ function WorkbenchTabStrip({
         {tabs.map((tab) => {
           const active = tab.id === activeTabId
           const name = fileBasename(tab.path)
+          const tabActionClass = cn(
+            "cursor-pointer text-muted-foreground transition-[color,background-color,opacity] focus-visible:opacity-100",
+            active ? "opacity-80" : "opacity-0 group-hover:opacity-100",
+          )
           return (
             <div
               key={tab.id}
-              ref={active ? activeElRef : undefined}
               role="presentation"
               data-testid="workbench-tab"
               data-path={tab.path}
@@ -254,6 +279,7 @@ function WorkbenchTabStrip({
               }}
             >
               <TabsTrigger
+                ref={active ? activeTriggerRef : undefined}
                 value={encodeURIComponent(tab.id)}
                 title={tab.path}
                 className="flex h-full max-w-[168px] cursor-pointer justify-start rounded-none border-0 bg-transparent py-0 pl-2.5 pr-1 font-normal text-inherit focus-visible:ring-inset data-[state=active]:bg-transparent data-[state=active]:text-inherit data-[state=active]:shadow-none data-[state=active]:after:bg-transparent data-[state=inactive]:hover:text-inherit"
@@ -266,39 +292,37 @@ function WorkbenchTabStrip({
               </TabsTrigger>
               <div className="flex shrink-0 items-center gap-0.5 pr-1">
                 {!tab.pinned ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-2xs"
                     data-testid="workbench-tab-pin"
                     aria-label={t("files.pinTab", { name })}
                     title={t("files.pinTab", { name })}
-                    className={cn(
-                      "flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                      active ? "opacity-80" : "opacity-0 group-hover:opacity-100",
-                    )}
+                    className={tabActionClass}
                     onClick={(e) => {
                       e.stopPropagation()
                       onPinTab(tab.id)
                     }}
                   >
-                    <Pin className="size-3" aria-hidden />
-                  </button>
+                    <Pin aria-hidden />
+                  </Button>
                 ) : null}
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-2xs"
                   data-testid="workbench-tab-close"
                   aria-label={t("files.closeTab", { name })}
                   title={t("files.closeTab", { name })}
-                  className={cn(
-                    "flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                    active ? "opacity-80" : "opacity-0 group-hover:opacity-100",
-                  )}
+                  className={tabActionClass}
                   onClick={(e) => {
                     e.stopPropagation()
                     onCloseTab(tab.id)
                   }}
                 >
-                  <X className="size-3" aria-hidden />
-                </button>
+                  <X aria-hidden />
+                </Button>
               </div>
             </div>
           )

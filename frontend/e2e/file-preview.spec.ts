@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { zipStore } from "../src/lib/documents/zip-store"
 import { previewAudioBytes } from "./fixtures/preview-audio"
-import { openConversationList, openFiles } from "./session"
+import { freshConversation, openConversationList, openFiles, openSidePanel, send, waitForIdle } from "./session"
 
 const imageBytes = readFileSync(new URL("./fixtures/preview-landscape.png", import.meta.url))
 
@@ -532,6 +532,80 @@ test("moves keyboard focus and selection together between pinned file tabs", asy
   await page.keyboard.press("Enter")
   await expect(page.getByTestId("file-source")).toHaveText("Second file")
 })
+
+test("keeps successive close shortcuts inside the file workbench", async ({ page }, info) => {
+  const { threadId, tree } = await workspace(page, info.title, "first.txt", Buffer.from("First file"))
+  await upload(page, threadId, "second.txt", Buffer.from("Second file"))
+  await page.getByTestId("side-panel").getByRole("button", { name: "Refresh", exact: true }).click()
+  await tree.getByRole("treeitem", { name: "first.txt", exact: true }).dblclick()
+  const preview = page.getByTestId("file-preview")
+  await expect(preview).toBeVisible()
+  await tree.getByRole("treeitem", { name: "second.txt", exact: true }).dblclick()
+  await expect(preview.getByTestId("file-source")).toHaveText("Second file")
+
+  const refresh = preview.getByRole("button", { name: "Refresh", exact: true })
+  await refresh.focus()
+  await expect(refresh).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+w")
+  await expect(page.getByRole("tab", { name: "first.txt", exact: true })).toBeFocused({ timeout: 3_000 })
+  await expect(preview.getByTestId("file-source")).toHaveText("First file")
+  await page.keyboard.press("ControlOrMeta+w")
+  await expect(preview).toHaveCount(0)
+  await expect(tree).toBeFocused()
+})
+
+test("uses FOFA icon hover and keyboard focus styling for file tab actions", async ({ page, request }, info) => {
+  const { settings } = await (await request.get("/api/settings")).json()
+  try {
+    await expect(await request.put("/api/settings", { data: { ui: { palette: "fofa" } } })).toBeOK()
+    const { tree } = await workspace(page, info.title, "notes.txt", Buffer.from("Preview"))
+    await expect(page.locator("html")).toHaveAttribute("data-palette", "fofa")
+    await tree.getByRole("treeitem", { name: "notes.txt", exact: true }).click()
+    const tab = page.getByRole("tab", { name: "notes.txt", exact: true })
+    await expect(tab).toBeVisible()
+
+    for (const name of ["Pin notes.txt", "Close notes.txt"]) {
+      const action = page.getByRole("button", { name, exact: true })
+      await action.hover()
+      await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)", { timeout: 3_000 })
+      await tab.focus()
+      await tab.press("Tab")
+      // Browser keyboard settings differ on whether Tab visits every button.
+      await action.focus()
+      await expect(action).toBeFocused()
+      await expect(action).toHaveCSS("opacity", "1")
+      await expect(action).toHaveCSS("box-shadow", /0px 0px 0px 1px/)
+    }
+  } finally {
+    await expect(await request.put("/api/settings", { data: { ui: { palette: settings.ui.palette } } })).toBeOK()
+  }
+})
+
+for (const inspector of ["Agents", "closed"] as const) {
+  test(`moves a visible narrow file preview to Files when the wide inspector was ${inspector}`, async ({ page }) => {
+    await freshConversation(page)
+    await send(page, "Compare two approaches and report the findings")
+    await waitForIdle(page)
+    const link = page.getByRole("button", { name: "Preview notes/researcher.md", exact: true })
+    await expect(link).toBeVisible()
+    const panel = await openSidePanel(page)
+    if (inspector === "Agents") await panel.getByRole("tab", { name: "Agents", exact: true }).click()
+    else await page.getByRole("button", { name: "Toggle side panel", exact: true }).click()
+
+    const list = page.getByTestId("conversation-list")
+    await page.setViewportSize({ width: 1000, height: 760 })
+    await expect(list).toHaveAttribute("data-expanded", "false")
+    await link.click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog.getByRole("heading", { name: "researcher notes", exact: true })).toBeVisible()
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(list).toHaveAttribute("data-expanded", "true")
+    await expect(dialog).toHaveCount(0)
+    await expect(panel.getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 3_000 })
+    await expect(panel.getByRole("heading", { name: "researcher notes", exact: true })).toBeVisible()
+  })
+}
 
 test("keeps the composer usable at the saved and dragged side panel limit", async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 })

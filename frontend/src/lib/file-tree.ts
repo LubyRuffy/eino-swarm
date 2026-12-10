@@ -1,4 +1,9 @@
-import type { FileEntry } from "@/lib/types"
+import type { FileEntry, FileLocation, FileScope, FileView } from "@/lib/types"
+
+export function fileListingLocation(scope: FileScope, workspace: string, view?: FileView): FileLocation | undefined {
+  if (scope === "project") return { scope, root: view?.root, projectRoot: workspace || undefined }
+  return view?.root ? { scope, root: view.root } : undefined
+}
 
 /** Nested workspace listing. Each loaded directory is complete; the panel
  *  asks for the next directory when it is opened. */

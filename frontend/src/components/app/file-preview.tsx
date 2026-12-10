@@ -90,7 +90,7 @@ export function FilePreviewPane({
           </div>
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-1">
-          {onCite ? (
+          {onCite && (location?.scope !== "project" || location.projectRoot) ? (
             <Button
               type="button"
               variant="ghost"

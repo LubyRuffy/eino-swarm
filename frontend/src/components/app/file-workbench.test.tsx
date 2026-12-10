@@ -118,6 +118,8 @@ describe("Right-panel multi-tab file workbench", () => {
     const tabs = screen.getAllByTestId("workbench-tab")
     expect(tabs).toHaveLength(1)
     expect(tabs[0]).toHaveAttribute("data-pinned", "false")
+    expect(within(tabs[0]).getByRole("button", { name: "Pin alpha.md" })).toHaveAttribute("data-button-variant", "ghost")
+    expect(within(tabs[0]).getByRole("button", { name: "Close alpha.md" })).toHaveAttribute("data-button-variant", "ghost")
 
     // Toggle split tree closed and back open, then single-click another file -> reuses preview tab.
     fireEvent.click(screen.getByTestId("workbench-toggle-tree"))
@@ -192,6 +194,39 @@ describe("Right-panel multi-tab file workbench", () => {
     expect(within(preview).getByTestId("file-source")).toHaveTextContent('export const file = "beta.ts"')
   })
 
+  it("keeps repeated close shortcuts in the workbench and returns focus to the tree after the last file", async () => {
+    const user = userEvent.setup()
+    renderWorkbench()
+    const tree = screen.getByRole("tree")
+    for (const name of ["alpha.md", "beta.ts", "gamma.md"]) {
+      fireEvent.doubleClick(within(tree).getByRole("treeitem", { name }))
+    }
+    const pane = screen.getByRole("tabpanel", { name: "gamma.md" })
+    const refresh = within(pane).getByRole("button", { name: "Refresh" })
+    refresh.focus()
+    expect(refresh).toHaveFocus()
+
+    await user.keyboard("{Control>}w{/Control}")
+    expect(screen.getByRole("tab", { name: "beta.ts", selected: true })).toHaveFocus()
+    await user.keyboard("{Meta>}w{/Meta}")
+    expect(screen.getByRole("tab", { name: "alpha.md", selected: true })).toHaveFocus()
+    await user.keyboard("{Control>}w{/Control}")
+    expect(screen.queryByTestId("file-workbench")).not.toBeInTheDocument()
+    expect(tree).toHaveFocus()
+  })
+
+  it("leaves focus on a surviving control when closing a file does not remove it", async () => {
+    const user = userEvent.setup()
+    renderWorkbench()
+    fireEvent.doubleClick(screen.getByRole("treeitem", { name: "alpha.md" }))
+    fireEvent.doubleClick(screen.getByRole("treeitem", { name: "beta.ts" }))
+    const toggle = screen.getByTestId("workbench-toggle-tree")
+    toggle.focus()
+    await user.keyboard("{Control>}w{/Control}")
+    expect(screen.getByRole("tab", { name: "alpha.md", selected: true })).toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+  })
+
   it("falls back to the full-screen modal below the docked side-panel breakpoint (< 1120px)", async () => {
     setViewport(1024)
     render(
@@ -245,6 +280,8 @@ describe("Right-panel multi-tab file workbench", () => {
     await screen.findByRole("heading", { name: "Heading alpha.md" })
     expect(screen.getByTestId("workbench-tab")).toHaveAttribute("data-pinned", "true")
     fireEvent.click(screen.getByRole("button", { name: "Cite @path in message" }))
-    expect(onCiteFile).toHaveBeenCalledWith("alpha.md", { scope: "project", root: "proj-root" })
+    expect(onCiteFile).toHaveBeenCalledWith("alpha.md", {
+      scope: "project", root: "proj-root", projectRoot: "/work/my-proj",
+    })
   })
 })

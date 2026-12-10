@@ -104,28 +104,20 @@ export function resolvePanelWidth(options: {
   return clampPanelWidth(workbenchWidth ?? target, viewportWidth, sidebarWidth)
 }
 
-export type FileReferenceOptions = {
-  location?: FileLocation
-  /** Resolved project root directory used to disambiguate project-scoped files
-   *  from same-named files under the task workspace. */
-  projectRoot?: string
-}
-
 function joinRootPath(root: string, relPath: string): string {
   const sep = root.includes("\\") && !root.includes("/") ? "\\" : "/"
-  const base = root.endsWith("/") || root.endsWith("\\") ? root.slice(0, -1) : root
-  return `${base}${sep}${relPath}`
+  return `${root}${root.endsWith(sep) ? "" : sep}${relPath}`
 }
 
 /** Format a workspace path for insertion into the main composer without
  *  stripping significant leading or trailing filename whitespace. */
-export function formatFileReference(path: string, options?: FileReferenceOptions): string {
+export function formatFileReference(path: string, location?: FileLocation): string {
   if (path.length === 0) return ""
-  const qualified = options?.location?.scope === "project"
-    ? options.projectRoot
-      ? joinRootPath(options.projectRoot, path)
-      : `project:${path}`
-    : path
+  let qualified = path
+  if (location?.scope === "project") {
+    if (!location.projectRoot) return ""
+    qualified = joinRootPath(location.projectRoot, path)
+  }
   const needsQuote = /\s|"/.test(qualified)
   return needsQuote
     ? `@"${qualified.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
@@ -136,9 +128,9 @@ export function formatFileReference(path: string, options?: FileReferenceOptions
 export function appendFileReference(
   draftText: string,
   path: string,
-  options?: FileReferenceOptions,
+  location?: FileLocation,
 ): string {
-  const ref = formatFileReference(path, options)
+  const ref = formatFileReference(path, location)
   if (!ref) return draftText
   if (!draftText) return `${ref} `
   const separator = /\s$/.test(draftText) ? "" : " "

@@ -358,7 +358,12 @@ export interface Turn {
 }
 
 export type FileScope = "task" | "project"
-export type FileLocation = { scope: FileScope; root?: string }
+export type FileLocation = {
+  scope: FileScope
+  root?: string
+  /** Project directory from the same listing as the selected file. */
+  projectRoot?: string
+}
 export type FileView = { root: string; isolated: boolean; has_project: boolean }
 
 export interface FileEntry {

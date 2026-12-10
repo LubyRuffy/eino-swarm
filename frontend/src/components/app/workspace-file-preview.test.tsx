@@ -67,11 +67,13 @@ describe("narrow workspace preview visibility", () => {
 
   it("opens a new narrow preview on request and returns focus after dismissal", async () => {
     useWorkspaceWorkbench.getState().openFile("th_1", "pinned.md", { pin: true })
-    render(
-      <WorkspaceFilePreview workbench={{ wide: false, visible: false }}>
+    const openFiles = vi.fn()
+    const preview = (wide: boolean) => (
+      <WorkspaceFilePreview workbench={{ wide, visible: false, open: openFiles }}>
         <MemoMarkdown text="Saved notes/a.md." />
-      </WorkspaceFilePreview>,
+      </WorkspaceFilePreview>
     )
+    const { rerender } = render(preview(false))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     const link = screen.getByRole("button", { name: "Preview notes/a.md" })
     link.focus()
@@ -81,6 +83,29 @@ describe("narrow workspace preview visibility", () => {
     await waitFor(() => expect(link).toHaveFocus())
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(useWorkspaceWorkbench.getState().tabs.map((tab) => tab.path)).toEqual(["pinned.md"])
+
+    rerender(preview(true))
+    expect(openFiles).not.toHaveBeenCalled()
+  })
+
+  it("hands an open narrow preview back to the Files inspector when widening", async () => {
+    const openFiles = vi.fn()
+    const preview = (wide: boolean) => (
+      <WorkspaceFilePreview workbench={{ wide, visible: false, open: openFiles }}>
+        <MemoMarkdown text="Saved notes/a.md." />
+      </WorkspaceFilePreview>
+    )
+    const { rerender } = render(preview(false))
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Preview notes/a.md" }))
+    })
+    expect(await screen.findByRole("dialog", { name: "a.md" })).toBeInTheDocument()
+    expect(openFiles).not.toHaveBeenCalled()
+
+    rerender(preview(true))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(openFiles).toHaveBeenCalledTimes(1)
+    expect(useWorkspaceWorkbench.getState().tabs.map((tab) => tab.path)).toEqual(["work/notes/a.md"])
   })
 
   it("does not transfer a visible tab into a different conversation when narrowing", () => {

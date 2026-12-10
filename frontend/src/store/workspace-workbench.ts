@@ -39,16 +39,20 @@ type WorkbenchState = {
   setExpanded: (expanded: boolean) => void
 }
 
+function fileLocationRoot(location?: FileLocation): string {
+  return location?.root || location?.projectRoot || ""
+}
+
 export function workbenchTabId(
   threadId: string,
   path: string,
   location?: FileLocation,
 ): string {
-  return JSON.stringify([threadId, location?.scope ?? "task", location?.root ?? "", path])
+  return JSON.stringify([threadId, location?.scope ?? "task", fileLocationRoot(location), path])
 }
 
 export function sameFileLocation(a?: FileLocation, b?: FileLocation): boolean {
-  return (a?.scope ?? "task") === (b?.scope ?? "task") && (a?.root ?? "") === (b?.root ?? "")
+  return (a?.scope ?? "task") === (b?.scope ?? "task") && fileLocationRoot(a) === fileLocationRoot(b)
 }
 
 export function activeWorkbenchTab(

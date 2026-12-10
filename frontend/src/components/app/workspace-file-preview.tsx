@@ -136,9 +136,16 @@ export function WorkspaceFilePreview({
   useLayoutEffect(() => {
     const previous = previousInlineTabId.current
     previousInlineTabId.current = wide && inlineVisible && !workbenchExpanded ? activeTabId : undefined
-    if (wide) setNarrowPreviewTabId(undefined)
-    else if (previous && previous === activeTabId) setNarrowPreviewTabId(previous)
+    if (!wide && previous && previous === activeTabId) setNarrowPreviewTabId(previous)
   }, [activeTabId, inlineVisible, wide, workbenchExpanded])
+  // The shell switches to the wide inspector controls in its layout effect.
+  useEffect(() => {
+    if (!wide || narrowPreviewTabId === undefined) return
+    if (narrowPreviewTabId === activeTabId && !inlineVisible && !workbenchExpanded) {
+      workbenchRef.current?.open?.()
+    }
+    setNarrowPreviewTabId(undefined)
+  }, [activeTabId, inlineVisible, narrowPreviewTabId, wide, workbenchExpanded])
   const showNarrowPreview = !wide && narrowPreviewTabId !== undefined && narrowPreviewTabId === activeTabId
 
   const restoreFocus = () => {

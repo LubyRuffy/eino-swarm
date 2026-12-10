@@ -60,6 +60,18 @@ describe("workspace workbench store", () => {
     expect(useWorkspaceWorkbench.getState().tabs).toHaveLength(2)
   })
 
+  it("distinguishes same-named project files from listings without a root token", () => {
+    const store = useWorkspaceWorkbench.getState()
+    const oldLocation = { scope: "project" as const, projectRoot: "/old-workspace" }
+    const newLocation = { scope: "project" as const, projectRoot: "/new-workspace" }
+    const first = store.openFile("th_1", "report.md", { location: oldLocation, pin: true })
+    const second = store.openFile("th_1", "report.md", { location: newLocation })
+
+    expect(second.id).not.toBe(first.id)
+    expect(useWorkspaceWorkbench.getState().tabs).toEqual([first, second])
+    expect(sameFileLocation(first.location, second.location)).toBe(false)
+  })
+
   it("activates a neighbor when closing the active tab and resets expanded when empty", () => {
     const store = useWorkspaceWorkbench.getState()
     const a = store.openFile("th_1", "a.md", { pin: true })

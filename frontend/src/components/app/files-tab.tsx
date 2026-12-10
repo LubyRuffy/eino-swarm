@@ -26,6 +26,7 @@ import { api } from "@/lib/api"
 import {
   buildFileTree,
   fileKind,
+  fileListingLocation,
   fileTreeKey,
   initialExpanded,
   pruneExpanded,
@@ -90,7 +91,7 @@ export function FilesTab({
   const openWorkspaceFile = useWorkspaceFileOpen()
   const project = fileScope === "project"
   const isolated = !project && Boolean(fileView?.isolated)
-  const location: FileLocation | undefined = project || fileView?.root ? { scope: fileScope, root: fileView?.root } : undefined
+  const location = fileListingLocation(fileScope, workspace, fileView)
   const inputRef = useRef<HTMLInputElement>(null)
   const treeRef = useRef<HTMLDivElement>(null)
   const userTouched = useRef(false)
