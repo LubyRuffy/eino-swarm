@@ -9,6 +9,20 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Reject a live trust change before copying any settings or credentials.
+func checkOneOrigins(raw []byte, active config.FOFAOneConfig) error {
+	var imported struct {
+		One config.FOFAOneConfig `yaml:"fofa_one"`
+	}
+	if err := yaml.Unmarshal(raw, &imported); err != nil {
+		return invalidf("config snapshot")
+	}
+	if imported.One != active {
+		return invalidf("FOFA One origins differ from this engine. Stop it and restore offline")
+	}
+	return nil
+}
+
 func redactSecrets(cfg *config.Config) {
 	cfg.Speech.Input.APIKey = ""
 	cfg.Speech.Output.APIKey = ""

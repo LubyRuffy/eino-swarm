@@ -967,7 +967,13 @@ func (c *Config) Replace(next *Config) error {
 		return fmt.Errorf("config: nothing to apply")
 	}
 	snapshot := next.Snapshot()
-	return c.Update(func(candidate *Config) error { candidate.publish(snapshot); return nil })
+	return c.Update(func(candidate *Config) error {
+		// Let Update reject a live change of desktop trust anchors instead
+		// of silently saving the running origins over the replacement.
+		candidate.FOFAOne = snapshot.FOFAOne
+		candidate.publish(snapshot)
+		return nil
+	})
 }
 
 // SlogLevel maps the configured level name to its slog value, defaulting to

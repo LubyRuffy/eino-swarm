@@ -58,6 +58,7 @@ func (o *OneAccount) applyAccessLocked(access OneAccess) {
 		o.dropModelsLocked()
 		return
 	}
+	o.scheduleRetry = time.Time{}
 	o.prepareModelsLocked()
 }
 
@@ -80,15 +81,33 @@ func (o *OneAccount) Refresh(ctx context.Context) *OneFailure {
 	}
 }
 
-// AdmitScheduled leaves overdue work untouched until an account model
-// is available. A due run with a model must still recheck access.
+// AdmitScheduled is called only for due work. A transient failure drops
+// model identity, so a signed-in account must be able to rebuild it here.
 func (o *OneAccount) AdmitScheduled() bool {
 	o.mu.Lock()
 	o.expireLocked()
-	ready := o.session.Token != "" && o.modelReadyLocked()
-	ctx := o.sessionCtx
+	ctx, rev := o.sessionCtx, o.revision
+	canCheck := ctx != nil && o.models != nil && o.resolver != nil && !time.Now().Before(o.scheduleRetry)
 	o.mu.Unlock()
-	return ready && o.Admit(ctx) == nil
+	if !canCheck {
+		return false
+	}
+	f := o.Admit(ctx)
+	if f == nil {
+		return true
+	}
+	// A schedule can remain overdue for hours. Do not hammer access on
+	// every tick or apply an old account's backoff to a new login.
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.revision == rev && !o.modelReadyLocked() {
+		delay := 15 * time.Second
+		if f.RetryAfter > 0 {
+			delay = time.Duration(f.RetryAfter) * time.Second
+		}
+		o.scheduleRetry = time.Now().Add(delay)
+	}
+	return false
 }
 
 // Admit never relies on the status display cache. A concurrent account

@@ -339,6 +339,7 @@ func (e *Engine) RestoreBackup(ctx context.Context, opt backup.RestoreOptions) (
 	}
 	opt.DataDir = e.cfg.DataDir()
 	opt.DB = db
+	opt.LiveOne = &e.cfg.Snapshot().FOFAOne
 	manifest, err := backup.Restore(ctx, opt)
 	if err != nil {
 		return manifest, err

@@ -722,6 +722,11 @@ or the same flags as a query on an `application/octet-stream` body
 `replace` returns `400` `confirmation_required`. Replacing one project needs
 `replace_project`. Adding a project needs only `confirm`.
 
+A full restore that would change either `fofa_one` origin (including enabling
+or disabling the mode) returns `400` `backup_invalid` before replacing any
+live data. Use offline restore for such a change. Full backups exclude active
+desktop sessions even when `omit_secrets` is false.
+
 | status | code | meaning |
 |---|---|---|
 | 409 | `backup_busy` | a task is running, or another backup, restore, or restart has not finished. A backup response may set `skippable` and `active` so the caller can retry with `skip_active` |
@@ -1318,6 +1323,9 @@ invitation and phone independently. Offer verification only for
 invitation. Respect `model_ready` and `can_start_agent` separately.
 Ordinary status reads do not poll the API. Access is refreshed at login,
 on restart and before new work. A display result ages out after five minutes.
+When a model resolver is configured, overdue schedules retry after transient
+access failures. They need a fresh grant and a ready model before running.
+Access failures delay automatic retries by `Retry-After` or 15 seconds.
 
 Failures use `error` and `code`. Discard results for a superseded revision
 (409 `one_stale`). Preserve leading zeros and match each challenge to its

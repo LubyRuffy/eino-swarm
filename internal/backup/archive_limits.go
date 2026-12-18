@@ -43,7 +43,7 @@ func archiveFilePath(name string) (string, error) {
 	// Localize checks every component and refuses names the destination
 	// would interpret as separators, device names or alternate streams.
 	local, err := filepath.Localize(rel)
-	if err != nil || local == "." {
+	if err != nil || local == "." || privateLoginPath(rel) {
 		return "", invalidf("path %q cannot be restored on this system", rel)
 	}
 	return local, nil

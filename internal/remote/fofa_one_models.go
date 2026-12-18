@@ -38,6 +38,7 @@ func (o *OneAccount) SetModelResolver(r OneModelResolver) {
 	defer o.mu.Unlock()
 	o.dropModelsLocked()
 	o.resolver = r
+	o.scheduleRetry = time.Time{}
 	if o.access.State == OneGranted && time.Now().Before(o.validUntil) {
 		o.prepareModelsLocked()
 	}
@@ -79,15 +80,16 @@ func (o *OneAccount) prepareModelsLocked() {
 	principal := OnePrincipal{CASUID: o.session.CASUID, Revision: o.revision, GatewayOrigin: origin}
 	ctx, cancel := context.WithTimeout(o.sessionCtx, oneTimeout)
 	o.modelCancel = cancel
-	go o.resolve(ctx, cancel, o.resolver, principal)
+	o.modelAttempt++
+	go o.resolve(ctx, cancel, o.resolver, principal, o.modelAttempt)
 }
 
-func (o *OneAccount) resolve(ctx context.Context, cancel context.CancelFunc, r OneModelResolver, p OnePrincipal) {
+func (o *OneAccount) resolve(ctx context.Context, cancel context.CancelFunc, r OneModelResolver, p OnePrincipal, attempt uint64) {
 	defer cancel()
 	value, err := r.ResolveOneModel(ctx, p)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.revision != p.Revision || ctx.Err() == context.Canceled {
+	if o.revision != p.Revision || o.modelAttempt != attempt || ctx.Err() == context.Canceled {
 		return
 	}
 	o.modelCancel = nil
@@ -100,6 +102,7 @@ func (o *OneAccount) resolve(ctx context.Context, cancel context.CancelFunc, r O
 		return
 	}
 	id := accountIdentity{revision: p.Revision, origin: origin, token: value.Token, username: o.session.Username, userID: strconv.Itoa(p.CASUID)}
+	o.scheduleRetry = time.Time{}
 	o.models.oneIdentity.Store(&oneModelIdentity{accountIdentity: id, ctx: o.sessionCtx, expires: value.ExpiresAt})
 	o.models.Seal()
 	o.models.Trigger()

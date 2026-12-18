@@ -5,10 +5,35 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestFOFAOnePrivateSessionRequiresOwnedStorage(t *testing.T) {
+	var cfg Config
+	if _, err := cfg.ReadOneSession(); err == nil || cfg.RemoveOneSession() == nil || OneOpaque("short") {
+		t.Fatal("missing storage or malformed proof accepted")
+	}
+	cfg.dataDir = t.TempDir()
+	if got, err := cfg.ReadOneSession(); err != nil || got.Token != "" || cfg.RemoveOneSession() != nil {
+		t.Fatal("unexpected session before first login")
+	}
+	if err := os.WriteFile(cfg.RemoteDir(), []byte("regular file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.ReadOneSession(); err == nil || cfg.RemoveOneSession() == nil {
+		t.Fatal("credential directory must not be a file")
+	}
+	cfg.dataDir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfg.RemoteDir(), OneSessionFile), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.RemoveOneSession(); err == nil {
+		t.Fatal("logout removed a directory")
+	}
+}
 
 func TestFOFAOneInstallationAndSession(t *testing.T) {
 	cfg, err := Load(t.TempDir())
@@ -56,6 +81,11 @@ func TestFOFAOneInstallationAndSession(t *testing.T) {
 		t.Fatalf("empty session: %v", err)
 	}
 	s := OneSession{Token: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)), Revision: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 32)), ExpiresAt: time.Now().UTC().Add(time.Hour), CASUID: 17, Username: "account", APIOrigin: cfg.FOFAOne.APIOrigin}
+	oversize := s
+	oversize.Username = strings.Repeat("a", 16<<10)
+	if err := cfg.WriteOneSession(oversize); err == nil {
+		t.Fatal("unreadable record was saved")
+	}
 	if err := cfg.WriteOneSession(s); err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +99,9 @@ func TestFOFAOneInstallationAndSession(t *testing.T) {
 	}
 	other := cfg.Snapshot()
 	other.FOFAOne.APIOrigin = site
+	if err := cfg.Replace(other); err == nil {
+		t.Fatal("a live config replacement silently discarded new account origins")
+	}
 	if got, _ := other.ReadOneSession(); got.Token != "" {
 		t.Fatal("foreign origin")
 	}

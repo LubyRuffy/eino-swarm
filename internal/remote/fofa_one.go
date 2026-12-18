@@ -23,6 +23,8 @@ type OneAccount struct {
 	models        *AccountModels
 	resolver      OneModelResolver
 	modelCancel   context.CancelFunc
+	modelAttempt  uint64
+	scheduleRetry time.Time
 	port          int
 	stopped       bool
 	attempt       *oneAttempt
@@ -128,6 +130,7 @@ func (o *OneAccount) clearLocked() {
 	o.revision = oneRandom()
 	o.access = OneAccess{}
 	o.validUntil = time.Time{}
+	o.scheduleRetry = time.Time{}
 	o.refresh = nil
 	o.dropModelsLocked()
 }

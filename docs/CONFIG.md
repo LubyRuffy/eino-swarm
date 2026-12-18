@@ -1043,6 +1043,10 @@ phone number or OTP is persisted in the record. Device credentials remain
 separate and cannot restore a FOFA One login. Ensure that the directory and
 its inherited ACLs are private to the account before signing in.
 
+If a full backup uses different desktop origins, stop the engine and use
+the offline restore command. Check the restored sites before restarting.
+The [desktop session](DATA_MODEL.md) stays out of backups.
+
 ## `remote`
 
 Phone pairing over pairlink. Off by default. Settings → Phone does not show

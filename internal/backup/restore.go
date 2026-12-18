@@ -81,6 +81,11 @@ func Restore(ctx context.Context, opt RestoreOptions) (manifest Manifest, err er
 	if arc.manifest.Kind == KindFull && !opt.Replace {
 		return arc.manifest, ErrConfirm
 	}
+	if arc.manifest.Kind == KindFull && opt.LiveOne != nil {
+		if err := checkOneOrigins(arc.config, *opt.LiveOne); err != nil {
+			return arc.manifest, err
+		}
+	}
 	conn, cleanup, err := acquire(ctx, opt.DataDir, opt.DB)
 	if err != nil {
 		return arc.manifest, err

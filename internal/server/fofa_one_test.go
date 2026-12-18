@@ -97,6 +97,9 @@ func TestFOFAOneDesktopRoutesAndWork(t *testing.T) {
 	}
 	call("GET", account+"/status?refresh_access=1", "", 401)
 	call("GET", account+"/status", "", 403, "Host", "untrusted.example")
+	call("POST", login, `{"open_browser":true}`, 403, "X-Forwarded-For", "127.0.0.1")
+	call("DELETE", login, "", 403, "X-Forwarded-For", "127.0.0.1")
+	call("POST", account+"/logout", "{}", 403, "X-Forwarded-For", "127.0.0.1")
 	call("POST", login, `{"open_browser":true}`, 403, "Origin", "https://external.example")
 	call("POST", login, `{"open_browser":true,"uid":1}`, 400)
 	call("POST", login, `{"open_browser":true,"retry":true}{}`, 400)
@@ -121,6 +124,7 @@ func TestFOFAOneDesktopRoutesAndWork(t *testing.T) {
 		call("POST", path, `{"uid":17}`, 400)
 		call("POST", path, `{} {}`, 400)
 		call("POST", path, `{}`, 403, "Origin", "https://foreign.example")
+		call("POST", path, `{}`, 403, "X-Forwarded-For", "127.0.0.1")
 	}
 	call("POST", account+"/logout", `{"remote":true}`, 400)
 	if s := status(call("POST", account+"/logout", "{}", 200)); s.Login.State != "signed_out" || s.SessionRevision == start.SessionRevision {
@@ -135,6 +139,7 @@ func TestFOFAOneDesktopRoutesAndWork(t *testing.T) {
 		t.Fatal("missing draft")
 	}
 	thread := "/api/threads/" + result.Thread.ID
+	call("POST", thread+"/turns", `{"text":"test"}`, 403, "X-Forwarded-For", "127.0.0.1")
 	for _, op := range []struct{ path, body string }{
 		{"/turns", `{"text":"test"}`}, {"/continue", `{"continue":true}`}, {"/retry", `{"turn_id":"dummy"}`},
 		{"/followups", `{"text":"test"}`}, {"/answers", "{}"}, {"/plan/implement", "{}"}, {"/preempt", "{}"},

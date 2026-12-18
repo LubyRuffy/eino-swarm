@@ -72,8 +72,10 @@ func (c *Config) validOneSession(s OneSession) bool {
 		s.ExpiresAt.After(time.Now()) && OneOpaque(s.Token) && OneOpaque(s.Revision) && s.Token != s.Revision
 }
 
+const OneSessionFile = "fofa-one-session.json"
+
 func (c *Config) oneSessionPath() string {
-	return filepath.Join(c.RemoteDir(), "fofa-one-session.json")
+	return filepath.Join(c.RemoteDir(), OneSessionFile)
 }
 
 func (c *Config) ReadOneSession() (OneSession, error) {

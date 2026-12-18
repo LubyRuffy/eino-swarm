@@ -406,15 +406,25 @@ func TestFOFAOneGatewayBindingAndRevocation(t *testing.T) {
 	o := e.account(models)
 	e.setAccess(OneAccess{State: OneGranted, Allowed: true, Verified: true})
 	s := loginOne(t, o)
-	if s.ModelReady || len(g.seen()) != 0 {
+	if s.ModelReady || len(g.seen()) != 0 || o.AdmitScheduled() {
 		t.Fatal("unconfigured adapter sent a request")
 	}
+	started := make(chan struct{})
+	cancelled := make(chan struct{})
+	o.SetModelResolver(oneResolveFunc(func(ctx context.Context, p OnePrincipal) (OneModelCredential, error) {
+		close(started)
+		<-ctx.Done()
+		close(cancelled)
+		return OneModelCredential{p, "too-late", time.Now().Add(time.Hour)}, nil
+	}))
+	awaitOne(t, started)
 	var resolved atomic.Bool
 	o.SetModelResolver(oneResolveFunc(func(ctx context.Context, p OnePrincipal) (OneModelCredential, error) {
 		defer resolved.Store(true)
 		p.CASUID++
 		return OneModelCredential{p, accountModelsToken, time.Now().Add(time.Hour)}, nil
 	}))
+	awaitOne(t, cancelled)
 	waitOne(t, func() bool { o.mu.Lock(); defer o.mu.Unlock(); return resolved.Load() && o.modelCancel == nil })
 	if _, ok := models.identity(); ok {
 		t.Fatal("foreign credential")
@@ -428,6 +438,32 @@ func TestFOFAOneGatewayBindingAndRevocation(t *testing.T) {
 	waitOne(t, func() bool { _, ok := models.identity(); return ok })
 	if models.Refresh(t.Context()).State != AccountReady || !o.status().CanStartAgent || o.Admit(t.Context()) != nil {
 		t.Fatal("model admission")
+	}
+	e.once("/access", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "45")
+		w.WriteHeader(http.StatusTooManyRequests)
+	})
+	if o.AdmitScheduled() || o.status().ModelReady || pool.AccountSourceID() != "" {
+		t.Fatal("scheduled work retained models after a failed access check")
+	}
+	afterFailure := e.times("/access")
+	if o.AdmitScheduled() || e.times("/access") != afterFailure {
+		t.Fatal("scheduler ignored retry delay")
+	}
+	o.mu.Lock()
+	retry := time.Until(o.scheduleRetry)
+	o.scheduleRetry = time.Now().Add(-time.Second)
+	o.mu.Unlock()
+	if retry <= 30*time.Second || retry > 45*time.Second {
+		t.Fatal("ignored server retry interval")
+	}
+	o.AdmitScheduled()
+	if e.times("/access") != afterFailure+1 {
+		t.Fatal("scheduler never retried the signed-in account")
+	}
+	waitOne(t, func() bool { _, ok := models.identity(); return ok })
+	if models.Refresh(t.Context()).State != AccountReady || !o.AdmitScheduled() {
+		t.Fatal("overdue work could not recover without opening the account panel")
 	}
 	stored, _ := e.cfg.ReadOneSession()
 	g.mu.Lock()

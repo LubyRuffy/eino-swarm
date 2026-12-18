@@ -9,8 +9,35 @@ import (
 	"time"
 
 	"github.com/LubyRuffy/eino-swarm/internal/backup"
+	"github.com/LubyRuffy/eino-swarm/internal/config"
 	"github.com/LubyRuffy/eino-swarm/internal/store"
 )
+
+func TestFOFAOneRestoreChecksBeforeReplacingData(t *testing.T) {
+	e := newTestEngineAt(t, t.TempDir())
+	out := filepath.Join(t.TempDir(), "full.zwai-backup")
+	if _, err := e.BackupData(t.Context(), backup.Options{Kind: backup.KindFull, Output: out}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	cfg, err := config.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.FOFAOne = config.FOFAOneConfig{APIOrigin: "https://api.example.org", WebOrigin: "https://login.example.org"}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dst := newTestEngineAt(t, dir)
+	_, err = dst.RestoreBackup(t.Context(), backup.RestoreOptions{Path: out, Confirm: true, Replace: true})
+	if !errors.Is(err, backup.ErrInvalid) {
+		t.Fatalf("live replacement: %v", err)
+	}
+	after, err := config.Load(dir)
+	if err != nil || after.FOFAOne != cfg.FOFAOne {
+		t.Fatalf("overwrote startup trust: %v", err)
+	}
+}
 
 func TestBackupRoundTripRestoresTheProjectName(t *testing.T) {
 	dir := t.TempDir()
