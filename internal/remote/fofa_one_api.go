@@ -74,9 +74,9 @@ func oneResponseError(res *http.Response, code int) *OneFailure {
 			f.RetryAfter = int(n)
 		}
 		return f
-	case http.StatusBadGateway:
+	case http.StatusUnprocessableEntity:
 		if code == 86008 {
-			return oneError(502, "one_sms_rejected", "Could not send a verification code.")
+			return oneError(http.StatusUnprocessableEntity, "one_sms_rejected", "Could not send a verification code.")
 		}
 	}
 	return oneUnavailable()

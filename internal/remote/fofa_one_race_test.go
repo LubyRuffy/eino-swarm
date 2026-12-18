@@ -224,7 +224,7 @@ func TestFOFAOneBusinessFailuresAreStable(t *testing.T) {
 		want         string
 	}{
 		{400, 86001, "one_code_incorrect"}, {410, 86002, "one_code_expired"}, {409, 86006, "one_phone_used"},
-		{409, 86007, "one_phone_bound"}, {502, 86008, "one_sms_rejected"}, {403, -403, "one_forbidden"},
+		{409, 86007, "one_phone_bound"}, {422, 86008, "one_sms_rejected"}, {502, 0, "one_unavailable"}, {403, -403, "one_forbidden"},
 		{429, 86003, "one_rate_limited"}, {401, -23, "one_session_invalid"}, {401, 0, "one_unavailable"},
 	} {
 		if f := oneResponseError(&http.Response{StatusCode: item.status}, item.code); f.Code != item.want {

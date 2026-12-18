@@ -1325,7 +1325,8 @@ number. 400 `one_code_incorrect` permits correction, 410 `one_code_expired`
 requires another challenge, and 429 `one_rate_limited` preserves the
 `Retry-After` header when provided. 409 `one_phone_used` and
 `one_phone_bound` distinguish an unavailable number from an account that
-already completed verification. A 403 or an uncertain binding result can
+already completed verification. A 422 `one_sms_rejected` means the provider
+declined the send. A service failure leaves delivery unconfirmed. A 403 or an uncertain binding result can
 trigger reconciliation. A temporary failure preserves the account. An
 authoritative invalid-session response signs it out.
 
