@@ -59,6 +59,7 @@ type Host struct {
 
 	// accounts projects the signed-in account's server models into the pool.
 	accounts *AccountModels
+	one      *OneAccount
 	search   *search.Service
 
 	// wake is the sleep assertion. It follows config, not the hub
@@ -95,6 +96,11 @@ func New(eng *engine.Engine, cfg *config.Config, log *slog.Logger) *Host {
 	// component reports signed out without reading configuration or the server.
 	if eng != nil && eng.Providers() != nil && !eng.Providers().IsMock() {
 		h.accounts = NewAccountModels(cfg, eng.Providers(), log)
+	}
+	if cfg != nil {
+		if saved := cfg.Snapshot(); saved.FOFAOne.Enabled() {
+			h.one = newOneAccount(saved, h.accounts)
+		}
 	}
 	return h
 }
@@ -168,6 +174,9 @@ func (h *Host) Start() {
 }
 
 func (h *Host) Stop() {
+	if h.one != nil {
+		h.one.stop()
+	}
 	h.mu.Lock()
 	h.lifecycle++
 	logout := h.cancelLogoutLocked()
@@ -259,7 +268,17 @@ func (h *Host) Offer(ctx context.Context) (*Offer, error) {
 	return &Offer{URI: uri, PairingID: pairingID, ExpiresAt: exp, PNG: png}, nil
 }
 
+// OneStatus is present only when desktop account mode is configured. Keep
+// availability flags explicit even when false, without changing legacy status.
+type OneStatus struct {
+	FOFAOneAccess   *OneAccess `json:"fofa_one_access,omitempty"`
+	SessionRevision string     `json:"session_revision,omitempty"`
+	ModelReady      bool       `json:"model_ready"`
+	CanStartAgent   bool       `json:"can_start_agent"`
+}
+
 type Status struct {
+	*OneStatus
 	AuthMode       string       `json:"auth_mode"`
 	Login          *LoginStatus `json:"login,omitempty"`
 	LoginAvailable bool         `json:"login_available"`
@@ -274,6 +293,9 @@ type Status struct {
 }
 
 func (h *Host) Status() Status {
+	if h.one != nil {
+		return h.one.status()
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	cfg := h.cfg.Snapshot()

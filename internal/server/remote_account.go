@@ -27,6 +27,17 @@ func (s *Server) postRemoteLogout(c *gin.Context) {
 		remoteOffline(c, "remote is not running")
 		return
 	}
+	if one := s.remote.One(); one != nil {
+		if !onePrivate(c, one) {
+			return
+		}
+		if f := one.Logout(); f != nil {
+			writeOneFailure(c, f)
+			return
+		}
+		c.JSON(http.StatusOK, s.remote.Status())
+		return
+	}
 	if err := s.remote.LogoutContext(c.Request.Context()); err != nil {
 		if errors.Is(err, remote.ErrAccountLogoutUnavailable) {
 			c.JSON(http.StatusConflict, gin.H{"error": "account logout requires account mode", "code": "remote_logout_unavailable"})

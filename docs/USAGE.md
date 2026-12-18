@@ -1765,6 +1765,21 @@ transfer reads the current source file.
 During planning the assistant can inspect history and list remote files.
 Importing those files requires an execution turn.
 
+## FOFA One on desktop
+
+Installations that opt into [desktop account sign-in](CONFIG.md#fofa_one)
+can use the [local API](API.md#optional-fofa-one-desktop-sign-in) to open
+the system browser and sign in on the configured website. Return to the
+desktop after the browser confirms success. The desktop backend reports
+whether the account has an invitation or needs to verify a mainland Chinese
+mobile number. Use the code issued for the same number and login.
+
+The integration provides the backend for a desktop shell. It does not add
+screens. A verified account still needs a configured model integration.
+Without a resolver the desktop reports that models are unavailable. Signing
+out clears this desktop's private session, leaving the website and other
+devices signed in.
+
 ## Account and a paired phone
 
 The phone defaults to **Account** mode. It opens User center and requires an

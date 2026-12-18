@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/LubyRuffy/eino-swarm/internal/config"
@@ -76,9 +77,10 @@ type AccountModelsState struct {
 // only on requests to the origin it was issued for; nothing it fetches is
 // written to config.yaml.
 type AccountModels struct {
-	cfg  *config.Config
-	pool *provider.Pool
-	log  *slog.Logger
+	oneIdentity atomic.Pointer[oneModelIdentity]
+	cfg         *config.Config
+	pool        *provider.Pool
+	log         *slog.Logger
 
 	client   *http.Client
 	interval time.Duration
@@ -243,6 +245,7 @@ func (a *AccountModels) Stop() {
 }
 
 type accountIdentity struct {
+	revision                                                string
 	origin, token, username, displayName, userID, avatarURL string
 }
 
@@ -256,6 +259,13 @@ func (a *AccountModels) identity() (accountIdentity, bool) {
 	origin, err := config.RemoteOrigin(cfg.Remote.HubURL)
 	if err != nil {
 		return accountIdentity{}, false
+	}
+	if cfg.FOFAOne.Enabled() {
+		current := a.oneIdentity.Load()
+		if current == nil || current.ctx.Err() != nil || current.origin != origin || !time.Now().Before(current.expires) {
+			return accountIdentity{}, false
+		}
+		return current.accountIdentity, true
 	}
 	credential, err := cfg.ReadRemoteCredential()
 	if err != nil || !credential.Authorized || credential.Origin != origin || credential.HostID == "" || credential.UserID == "" || credential.Token == "" {
@@ -287,6 +297,17 @@ func (a *AccountModels) Refresh(ctx context.Context) AccountModelsState {
 	a.setLastKey(identityKey(id))
 	if !ok {
 		return a.publish(id, accountOutcome{state: AccountModelsState{State: AccountSignedOut}})
+	}
+	if id.revision != "" {
+		current := a.oneIdentity.Load()
+		if current == nil || current.revision != id.revision {
+			return a.State()
+		}
+		request, cancel := context.WithCancel(ctx)
+		stop := context.AfterFunc(current.ctx, cancel)
+		defer stop()
+		defer cancel()
+		ctx = request
 	}
 	outcome := a.fetch(ctx, id)
 	if ctx.Err() != nil {
@@ -340,7 +361,7 @@ func (a *AccountModels) publish(fetched accountIdentity, o accountOutcome) Accou
 		// The credential is gone. Publish that, whatever the fetch observed.
 		o = accountOutcome{state: AccountModelsState{State: AccountSignedOut}}
 		fetched = accountIdentity{}
-	case fetched.token == "" || now.token != fetched.token || now.origin != fetched.origin:
+	case fetched.token == "" || now.token != fetched.token || now.origin != fetched.origin || now.revision != fetched.revision:
 		// A newer login owns the pool now. Leave its pending or ready catalog
 		// alone; the refresh triggered for it publishes its own models.
 		return a.state

@@ -31,6 +31,28 @@ func newScheduleClock() *fakeClock {
 	return &fakeClock{t: time.Date(2026, 9, 18, 12, 0, 0, 0, time.UTC)}
 }
 
+func TestFOFAOneDueScheduleNeedsFreshAdmission(t *testing.T) {
+	e := newTestEngine(t)
+	clk := newScheduleClock()
+	e.now = clk.Now
+	th, err := e.CreateThread("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := 0
+	e.SetScheduleAdmission(func() bool { checks++; return false })
+	e.fireDueSchedules()
+	if checks != 0 {
+		t.Fatal("idle tick polled the account service")
+	}
+	sch := armDueWake(t, e, clk, th.ID, 60)
+	e.fireDueSchedules()
+	due, err := e.Store().ListDue(clk.Now())
+	if err != nil || checks != 1 || len(due) != 1 || due[0].ID != sch.ID || hasKind(t, e, th.ID, KindScheduleFired) {
+		t.Fatal("denied schedule started or lost its claim")
+	}
+}
+
 func TestWakeSkippedWhenTheConversationIsRunning(t *testing.T) {
 	provider.SetMockAskUser(true)
 	t.Cleanup(func() { provider.SetMockAskUser(false) })

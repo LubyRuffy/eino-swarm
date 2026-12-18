@@ -1,0 +1,206 @@
+package remote
+
+import (
+	"context"
+	"regexp"
+	"time"
+
+	"github.com/LubyRuffy/eino-swarm/internal/config"
+)
+
+const oneDisplayTTL = 5 * time.Minute
+
+type oneRefresh struct {
+	done    chan struct{}
+	failure *OneFailure
+}
+
+func (o *OneAccount) startRefreshLocked() *oneRefresh {
+	if o.refresh != nil {
+		return o.refresh
+	}
+	r := &oneRefresh{done: make(chan struct{})}
+	o.refresh = r
+	go o.readAccess(o.sessionCtx, o.session, r)
+	return r
+}
+
+func (o *OneAccount) readAccess(ctx context.Context, s config.OneSession, r *oneRefresh) {
+	access, f := o.api.access(ctx, oneCall{path: "/access", token: s.Token})
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	defer close(r.done)
+	o.expireLocked()
+	if o.revision != s.Revision || o.refresh != r {
+		r.failure = oneStale()
+		return
+	}
+	o.refresh = nil
+	r.failure = f
+	if f != nil {
+		if f.Code == "one_session_invalid" {
+			o.signOutLocked()
+			return
+		}
+		o.applyAccessLocked(OneAccess{State: OneUnavailable})
+		return
+	}
+	o.applyAccessLocked(access)
+}
+
+func (o *OneAccount) applyAccessLocked(access OneAccess) {
+	o.access = access
+	o.validUntil = time.Now().Add(oneDisplayTTL)
+	if o.validUntil.After(o.session.ExpiresAt) {
+		o.validUntil = o.session.ExpiresAt
+	}
+	if access.State != OneGranted {
+		o.dropModelsLocked()
+		return
+	}
+	o.prepareModelsLocked()
+}
+
+// Refresh shares an in-flight read within the same session only. An aborted
+// waiter does not cancel another caller's work or the initial access check.
+func (o *OneAccount) Refresh(ctx context.Context) *OneFailure {
+	o.mu.Lock()
+	o.expireLocked()
+	if o.session.Token == "" {
+		o.mu.Unlock()
+		return oneError(401, "login_required", "Please sign in.")
+	}
+	r := o.startRefreshLocked()
+	o.mu.Unlock()
+	select {
+	case <-r.done:
+		return r.failure
+	case <-ctx.Done():
+		return oneUnavailable()
+	}
+}
+
+// AdmitScheduled leaves overdue work untouched until an account model
+// is available. A due run with a model must still recheck access.
+func (o *OneAccount) AdmitScheduled() bool {
+	o.mu.Lock()
+	o.expireLocked()
+	ready := o.session.Token != "" && o.modelReadyLocked()
+	ctx := o.sessionCtx
+	o.mu.Unlock()
+	return ready && o.Admit(ctx) == nil
+}
+
+// Admit never relies on the status display cache. A concurrent account
+// switch cannot borrow a successful check from the previous account.
+func (o *OneAccount) Admit(ctx context.Context) *OneFailure {
+	o.mu.Lock()
+	rev := o.revision
+	o.mu.Unlock()
+	if f := o.Refresh(ctx); f != nil {
+		return f
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.expireLocked()
+	if rev != o.revision || o.session.Token == "" {
+		return oneStale()
+	}
+	if o.access.State != OneGranted || !time.Now().Before(o.validUntil) {
+		return oneError(403, "one_access_required", "Confirm access and verify a phone first.")
+	}
+	if !o.modelReadyLocked() {
+		return oneError(403, "one_model_pending", "The account model is not ready.")
+	}
+	return nil
+}
+
+var oneMobile = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
+var oneDigits = regexp.MustCompile(`^[0-9]{6}$`)
+
+func (o *OneAccount) phoneSession(ctx context.Context, rev string, in OnePhone) (context.Context, context.CancelFunc, string, *OneFailure) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.expireLocked()
+	if rev == "" || rev != o.revision {
+		return nil, nil, "", oneStale()
+	}
+	if o.session.Token == "" {
+		return nil, nil, "", oneError(401, "login_required", "Please sign in.")
+	}
+	if o.access.State != OnePhoneRequired || !time.Now().Before(o.validUntil) {
+		return nil, nil, "", oneError(403, "one_verification_unavailable", "Refresh account access before verification.")
+	}
+	if in.DialCode != "+86" || !oneMobile.MatchString(in.Phone) {
+		return nil, nil, "", oneError(400, "one_invalid_phone", "Check the country code and mobile number.")
+	}
+	request, cancel := context.WithCancel(o.sessionCtx)
+	stop := context.AfterFunc(ctx, cancel)
+	return request, func() { stop(); cancel() }, o.session.Token, nil
+}
+
+// finishPhoneLocked also invalidates any older F4 response when a phone
+// mutation completes. An indeterminate write must be reconciled on the primary.
+func (o *OneAccount) finishPhoneLocked(rev string, verify bool, f *OneFailure) *OneFailure {
+	o.expireLocked()
+	if rev != o.revision || o.session.Token == "" {
+		return oneStale()
+	}
+	if f != nil {
+		switch {
+		case f.Code == "one_session_invalid":
+			o.signOutLocked()
+		case f.Status == 403 || f.Code == "one_phone_bound" || (verify && (f.Status >= 500 || f.Code == "one_conflict")):
+			o.refresh = nil
+			o.applyAccessLocked(OneAccess{State: OneChecking})
+			o.startRefreshLocked()
+		}
+		return f
+	}
+	if !verify && o.access.State != OnePhoneRequired {
+		return oneStale()
+	}
+	return nil
+}
+
+func (o *OneAccount) SendCode(ctx context.Context, rev string, in OnePhone) (OneChallenge, *OneFailure) {
+	request, cancel, token, f := o.phoneSession(ctx, rev, in)
+	if f != nil {
+		return OneChallenge{}, f
+	}
+	defer cancel()
+	var result OneChallenge
+	f = o.api.do(request, oneCall{path: "/phone/codes", input: in, token: token}, &result)
+	if f == nil && (!config.OneOpaque(result.ChallengeID) || result.ExpiresIn <= 0 || result.ResendAfter <= 0) {
+		f = oneUnavailable()
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if f = o.finishPhoneLocked(rev, false, f); f != nil {
+		return OneChallenge{}, f
+	}
+	return result, nil
+}
+
+func (o *OneAccount) Verify(ctx context.Context, rev string, in OneVerification) (OneAccess, *OneFailure) {
+	request, cancel, token, f := o.phoneSession(ctx, rev, in.OnePhone)
+	if f != nil {
+		return OneAccess{}, f
+	}
+	defer cancel()
+	if !config.OneOpaque(in.ChallengeID) || !oneDigits.MatchString(in.Code) {
+		return OneAccess{}, oneError(400, "one_invalid_verification", "Check the challenge and six-digit code.")
+	}
+	access, f := o.api.access(request, oneCall{path: "/phone/verify", input: in, token: token})
+	if f == nil && access.State != OneGranted {
+		f = oneUnavailable()
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if f = o.finishPhoneLocked(rev, true, f); f != nil {
+		return OneAccess{}, f
+	}
+	o.refresh = nil
+	o.applyAccessLocked(access)
+	return access, nil
+}

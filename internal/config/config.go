@@ -43,6 +43,7 @@ type Config struct {
 	ModelTimeouts ModelTimeoutConfig `yaml:"model_timeouts,omitempty" json:"model_timeouts"`
 	// Product is omitted while the install stays on the default FOFA behavior.
 	Product ProductConfig `yaml:"product,omitempty" json:"product,omitempty"`
+	FOFAOne FOFAOneConfig `yaml:"fofa_one,omitempty" json:"fofa_one,omitzero"`
 
 	// dataDir is where this config was loaded from. Not serialized: the file
 	// cannot meaningfully record its own location.

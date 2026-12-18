@@ -62,6 +62,9 @@ func (h *Host) startPairedBackground() {
 }
 
 func (h *Host) prepareStartLocked(parent context.Context) (*hostStart, bool) {
+	if h.one != nil {
+		return nil, false
+	}
 	if h.logoutActive != nil {
 		return nil, false
 	}

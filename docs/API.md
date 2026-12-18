@@ -1288,6 +1288,47 @@ Raw transport errors, URLs and private values are not returned in this error. Re
 Inspection is an observation of that connection, not a retained health status
 or proof that a later tool call will succeed.
 
+## Optional FOFA One desktop sign-in
+
+These routes apply when [fofa_one](CONFIG.md#fofa_one) is configured. The
+desktop or engine must be listening on IPv4 loopback. Use its assigned host
+and port without forwarded headers. JSON mutations follow the existing
+same-origin policy. Only the system browser visits the callback.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/remote/login` with `{"open_browser":true}` | HTTP 202 with local status. The existing `enable_account` flag is accepted. Use `retry:true` to replace a pending handoff. Duplicate starts share the current attempt. Device authorization flags are unsupported. |
+| `DELETE /api/remote/login` | Abandon the attempt, including a late exchange. Use `?dismiss=1` when hiding a prompt to cancel only an undispatched or failed launch. An opened browser can still finish after dismissal. |
+| `GET /fofa-one/login/callback?state=...&code=...` | Browser-only handoff to the initiating listener. A successful exchange and private write return a completion page. Failures return a generic 4xx or 5xx page. |
+| `GET /api/remote/status` | A local snapshot. Add `?refresh_access=1` to explicitly reload account access. |
+| `POST /api/remote/fofa-one/phone/codes` | Send `session_revision`, `dial_code` (the string `+86`) and `phone` (eleven digits). Returns `challenge_id`, `expires_in` and `resend_after` in seconds. |
+| `POST /api/remote/fofa-one/phone/verify` | Send the same fields plus `challenge_id` and `code` as a six-digit string. A successful response contains `state`, `has_permission` and `phone_verified`. |
+| `POST /api/remote/logout` with `{}` | Cancel pending work on the account and clear the local session and account model cache. Retry an unsuccessful cleanup before signing in again. |
+
+Status includes `login.state` (`signed_out`, `starting`, `authorization_pending`,
+`authorized`), `login.cas_uid` and `login.username` when signed in, plus
+`session_revision`. Only an unsuccessful browser launch exposes a validated
+`login.verification_uri` for a manual retry. The UI never needs the website
+cookie, proof verifier, API session or gateway credential.
+
+While signed in, `fofa_one_access.state` is `checking`, `unavailable`,
+`no_access`, `phone_required` or `granted`. Its two booleans describe the
+invitation and phone independently. Offer verification only for
+`phone_required`. A retained verification can coexist with a revoked
+invitation. Respect `model_ready` and `can_start_agent` separately.
+Ordinary status reads do not poll the API. Access is refreshed at login,
+on restart and before new work. A display result ages out after five minutes.
+
+Failures use `error` and `code`. Discard results for a superseded revision
+(409 `one_stale`). Preserve leading zeros and match each challenge to its
+number. 400 `one_code_incorrect` permits correction, 410 `one_code_expired`
+requires another challenge, and 429 `one_rate_limited` preserves the
+`Retry-After` header when provided. 409 `one_phone_used` and
+`one_phone_bound` distinguish an unavailable number from an account that
+already completed verification. A 403 or an uncertain binding result can
+trigger reconciliation. A temporary failure preserves the account. An
+authoritative invalid-session response signs it out.
+
 ## Phone pairing
 
 These endpoints drive the desktop QR. They are still same-origin loopback HTTP.

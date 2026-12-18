@@ -1026,6 +1026,23 @@ HTTP/player regressions bind these finite protocols to the implementation.
 Native microphone declarations and packaged-app behavior remain separate
 acceptance gates. See `F-148` / `C-048` and [Testing](docs/TESTING.md).
 
+## Optional FOFA One desktop accounts
+
+`internal/app` binds the callback to the running desktop listener. When the
+installation opts in, `internal/remote/fofa_one.go` owns the browser handoff,
+proof, private session and cancellation. A single attempt owns the return
+state. The API exchange takes place off the lock, then the current owner
+commits the session under the lock. Account checks and verification responses
+are scoped to that revision. A later binding invalidates an older read.
+
+New work checks live access in `internal/server`. Automatic schedules use the
+same check before claiming due work, outside the scheduler's locks. The
+`OneModelResolver` extension receives the account ID, revision and gateway
+origin. It must supply a separately authenticated model credential. There
+is no default resolver. Dropping a session or losing access seals the existing
+model catalog. Neither the desktop bearer nor an old device credential is
+eligible for model requests.
+
 ## Official server account models
 
 The official server is the primary model source and the user's own providers are

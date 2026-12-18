@@ -8,6 +8,10 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Added
 
+- Added an opt-in FOFA One desktop account API for browser sign-in, invitation
+  checks, mobile verification and local sign-out. New work requires current
+  access and a separate account model credential.
+
 - Desktop release plans can run selected macOS resilience tests and Windows
   ARM64/AMD64 native checks in UTM, then reuse the verified archives at upload.
 

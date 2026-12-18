@@ -110,6 +110,9 @@ func (c *Config) Update(edit func(*Config) error) error {
 	if err := edit(next); err != nil {
 		return err
 	}
+	if c.FOFAOne != next.FOFAOne {
+		return fmt.Errorf("config: fofa_one changes require editing the file and restarting")
+	}
 	if err := next.save(); err != nil {
 		return err
 	}

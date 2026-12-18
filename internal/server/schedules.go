@@ -135,6 +135,9 @@ func (s *Server) patchSchedule(c *gin.Context) {
 		badRequest(c, "could not read the request body: %v", err)
 		return
 	}
+	if s.remote.One() != nil && req.Status != nil && *req.Status == store.ScheduleActive && s.rejectSignedOut(c) {
+		return
+	}
 	row, err := s.engine.PatchScheduleFields(c.Param("id"), engine.ScheduleFields{
 		Status:    req.Status,
 		Title:     req.Title,
