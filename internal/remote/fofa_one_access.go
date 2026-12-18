@@ -10,6 +10,11 @@ import (
 
 const oneDisplayTTL = 5 * time.Minute
 
+type oneScheduleRetry struct {
+	until        time.Time
+	waitForModel bool
+}
+
 type oneRefresh struct {
 	done    chan struct{}
 	failure *OneFailure
@@ -58,7 +63,7 @@ func (o *OneAccount) applyAccessLocked(access OneAccess) {
 		o.dropModelsLocked()
 		return
 	}
-	o.scheduleRetry = time.Time{}
+	o.scheduleRetry = oneScheduleRetry{}
 	o.prepareModelsLocked()
 }
 
@@ -87,7 +92,12 @@ func (o *OneAccount) AdmitScheduled() bool {
 	o.mu.Lock()
 	o.expireLocked()
 	ctx, rev := o.sessionCtx, o.revision
-	canCheck := ctx != nil && o.models != nil && o.resolver != nil && !time.Now().Before(o.scheduleRetry)
+	canCheck := ctx != nil && o.models != nil && o.resolver != nil
+	// A credential can arrive before or after Admit returns. Only a ready
+	// catalog ends a wait for models early. Access backoff still applies.
+	if canCheck && time.Now().Before(o.scheduleRetry.until) {
+		canCheck = o.scheduleRetry.waitForModel && o.modelReadyLocked()
+	}
 	o.mu.Unlock()
 	if !canCheck {
 		return false
@@ -105,7 +115,10 @@ func (o *OneAccount) AdmitScheduled() bool {
 		if f.RetryAfter > 0 {
 			delay = time.Duration(f.RetryAfter) * time.Second
 		}
-		o.scheduleRetry = time.Now().Add(delay)
+		o.scheduleRetry = oneScheduleRetry{
+			until:        time.Now().Add(delay),
+			waitForModel: f.Code == "one_model_pending",
+		}
 	}
 	return false
 }

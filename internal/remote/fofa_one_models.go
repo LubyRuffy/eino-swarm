@@ -38,7 +38,7 @@ func (o *OneAccount) SetModelResolver(r OneModelResolver) {
 	defer o.mu.Unlock()
 	o.dropModelsLocked()
 	o.resolver = r
-	o.scheduleRetry = time.Time{}
+	o.scheduleRetry = oneScheduleRetry{}
 	if o.access.State == OneGranted && time.Now().Before(o.validUntil) {
 		o.prepareModelsLocked()
 	}
@@ -102,7 +102,6 @@ func (o *OneAccount) resolve(ctx context.Context, cancel context.CancelFunc, r O
 		return
 	}
 	id := accountIdentity{revision: p.Revision, origin: origin, token: value.Token, username: o.session.Username, userID: strconv.Itoa(p.CASUID)}
-	o.scheduleRetry = time.Time{}
 	o.models.oneIdentity.Store(&oneModelIdentity{accountIdentity: id, ctx: o.sessionCtx, expires: value.ExpiresAt})
 	o.models.Seal()
 	o.models.Trigger()

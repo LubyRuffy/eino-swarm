@@ -451,19 +451,24 @@ func TestFOFAOneGatewayBindingAndRevocation(t *testing.T) {
 		t.Fatal("scheduler ignored retry delay")
 	}
 	o.mu.Lock()
-	retry := time.Until(o.scheduleRetry)
-	o.scheduleRetry = time.Now().Add(-time.Second)
+	retry := time.Until(o.scheduleRetry.until)
+	o.scheduleRetry.until = time.Now().Add(-time.Second)
 	o.mu.Unlock()
 	if retry <= 30*time.Second || retry > 45*time.Second {
 		t.Fatal("ignored server retry interval")
 	}
-	o.AdmitScheduled()
-	if e.times("/access") != afterFailure+1 {
-		t.Fatal("scheduler never retried the signed-in account")
+	if o.AdmitScheduled() || e.times("/access") != afterFailure+1 {
+		t.Fatal("a fresh grant must wait for the new catalog")
 	}
 	waitOne(t, func() bool { _, ok := models.identity(); return ok })
+	if o.AdmitScheduled() || e.times("/access") != afterFailure+1 {
+		t.Fatal("a credential alone must not trigger another access request")
+	}
 	if models.Refresh(t.Context()).State != AccountReady || !o.AdmitScheduled() {
 		t.Fatal("overdue work could not recover without opening the account panel")
+	}
+	if e.times("/access") != afterFailure+2 {
+		t.Fatal("a ready catalog still needs a fresh access check")
 	}
 	stored, _ := e.cfg.ReadOneSession()
 	g.mu.Lock()

@@ -1326,6 +1326,9 @@ on restart and before new work. A display result ages out after five minutes.
 When a model resolver is configured, overdue schedules retry after transient
 access failures. They need a fresh grant and a ready model before running.
 Access failures delay automatic retries by `Retry-After` or 15 seconds.
+While waiting for models, a credential alone does not trigger more access
+requests. Once the catalog is ready, the next tick rechecks access without
+waiting out the model retry interval.
 
 Failures use `error` and `code`. Discard results for a superseded revision
 (409 `one_stale`). Preserve leading zeros and match each challenge to its
