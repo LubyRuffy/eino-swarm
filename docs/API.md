@@ -722,7 +722,7 @@ or the same flags as a query on an `application/octet-stream` body
 `replace` returns `400` `confirmation_required`. Replacing one project needs
 `replace_project`. Adding a project needs only `confirm`.
 
-A full restore that would change either `fofa_one` origin (including enabling
+A full restore that would change any `fofa_one` trust setting (including enabling
 or disabling the mode) returns `400` `backup_invalid` before replacing any
 live data. Use offline restore for such a change. Full backups exclude active
 desktop sessions even when `omit_secrets` is false.
@@ -1308,6 +1308,7 @@ same-origin policy. Only the system browser visits the callback.
 | `GET /api/remote/status` | A local snapshot. Add `?refresh_access=1` to explicitly reload account access. |
 | `POST /api/remote/fofa-one/phone/codes` | Send `session_revision`, `dial_code` (the string `+86`) and `phone` (eleven digits). Returns `challenge_id`, `expires_in` and `resend_after` in seconds. |
 | `POST /api/remote/fofa-one/phone/verify` | Send the same fields plus `challenge_id` and `code` as a six-digit string. A successful response contains `state`, `has_permission` and `phone_verified`. |
+| `POST /api/remote/fofa-one/models/retry` | Send only `session_revision` in a JSON object. Returns 202 with a status snapshot. Active attempts are shared. A ready catalog is left intact. |
 | `POST /api/remote/logout` with `{}` | Cancel pending work on the account and clear the local session and account model cache. Retry an unsuccessful cleanup before signing in again. |
 
 Status includes `login.state` (`signed_out`, `starting`, `authorization_pending`,
@@ -1329,6 +1330,29 @@ Access failures delay automatic retries by `Retry-After` or 15 seconds.
 While waiting for models, a credential alone does not trigger more access
 requests. Once the catalog is ready, the next tick rechecks access without
 waiting out the model retry interval.
+
+When the model gateway is enabled, a signed-in session includes
+`fofa_one_gateway`. Read `state`, `retryable` and the optional `error_code`.
+Use `can_start_agent` to enable new work. An accepted retry can still be
+waiting for browser approval or model discovery.
+
+| State | Client action |
+| --- | --- |
+| `blocked` | Check access and finish verification first. |
+| `authorization_required` | Retry model authorization. A saved grant may have been rejected. |
+| `starting`, `loading` | Wait for the gateway handoff or catalog. |
+| `authorization_pending`, `account_pending` | Follow the gateway instructions. The optional `verification_uri` and `user_code` belong to this attempt. Offer the link if the browser cannot open. |
+| `ready` | The gateway identity and catalog passed validation. |
+| `no_access` | Check model permission and the personal key, or retry discovery for `no_models`. |
+| `error` | Explain the failure. Offer retry when `retryable` is true. |
+
+For `account_mismatch`, sign in to the gateway as the website account.
+For `expired`, `device_conflict`, `access_denied` or `account_rejected`, resolve
+the approval issue and retry. Connectivity errors during polling retain the
+attempt. Catalog retries after a temporary outage reuse the saved grant.
+The retry request requires a signed-in session (401), current revision
+(409 `one_stale`) and eligibility (403 `one_access_required`). An installation
+without the gateway resolver returns 409 `one_gateway_disabled`.
 
 Failures use `error` and `code`. Discard results for a superseded revision
 (409 `one_stale`). Preserve leading zeros and match each challenge to its

@@ -271,10 +271,11 @@ func (h *Host) Offer(ctx context.Context) (*Offer, error) {
 // OneStatus is present only when desktop account mode is configured. Keep
 // availability flags explicit even when false, without changing legacy status.
 type OneStatus struct {
-	FOFAOneAccess   *OneAccess `json:"fofa_one_access,omitempty"`
-	SessionRevision string     `json:"session_revision,omitempty"`
-	ModelReady      bool       `json:"model_ready"`
-	CanStartAgent   bool       `json:"can_start_agent"`
+	FOFAOneAccess   *OneAccess        `json:"fofa_one_access,omitempty"`
+	SessionRevision string            `json:"session_revision,omitempty"`
+	ModelReady      bool              `json:"model_ready"`
+	CanStartAgent   bool              `json:"can_start_agent"`
+	Gateway         *OneGatewayStatus `json:"fofa_one_gateway,omitempty"`
 }
 
 type Status struct {

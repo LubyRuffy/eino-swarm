@@ -20,14 +20,21 @@ record and an exact match with `fofa_one.api_origin`. It rechecks access
 online before enabling work. An invalid or expired record cannot restore
 a login. Local logout, expiry of a running session and a confirmed invalid
 session clear the in-memory account and remove this record. Phone numbers,
-verification codes, permissions and model credentials are never stored here.
+verification codes and permissions are never stored here.
+
+The optional `gateway` object holds `origin`, `issuer`, `cas_uid`, `host_token`,
+`host_id` and `user_id` in the same atomic write. Restore ignores a grant
+from a different account, issuer or gateway. The gateway token is separate
+from the website session and is never exported to a regular pairing record.
+The desktop checks bootstrap again before publishing models. An unfinished
+gateway browser handoff stays in memory and requires a new attempt after restart.
 
 Backups exclude the desktop session and temporary credential writes, even
 when they include secrets. An archive containing either is rejected.
 A full restore with secrets replaces the remote directory, so the next
 launch needs a new desktop sign-in. A restore without secrets leaves local
 credentials in place. A running engine refuses full restores that would
-change either startup origin. An offline full restore keeps the archived
+change any `fofa_one` trust setting. An offline full restore keeps the archived
 origins in `config.yaml` for the next launch.
 
 Phone pairing keys are not in this database. `$ZWAI_HOME/remote/host_token` and

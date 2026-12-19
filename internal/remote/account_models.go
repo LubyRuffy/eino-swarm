@@ -245,6 +245,7 @@ func (a *AccountModels) Stop() {
 }
 
 type accountIdentity struct {
+	grant                                                   *config.OneGatewayGrant
 	revision                                                string
 	origin, token, username, displayName, userID, avatarURL string
 }
@@ -300,7 +301,7 @@ func (a *AccountModels) Refresh(ctx context.Context) AccountModelsState {
 	}
 	if id.revision != "" {
 		current := a.oneIdentity.Load()
-		if current == nil || current.revision != id.revision {
+		if current == nil || current.revision != id.revision || current.token != id.token || current.ctx.Err() != nil {
 			return a.State()
 		}
 		request, cancel := context.WithCancel(ctx)
@@ -365,7 +366,7 @@ func (a *AccountModels) publish(fetched accountIdentity, o accountOutcome) Accou
 		// A newer login owns the pool now. Leave its pending or ready catalog
 		// alone; the refresh triggered for it publishes its own models.
 		return a.state
-	case o.transient && a.published:
+	case o.transient && a.published && fetched.grant == nil:
 		a.pool.InterruptCapabilityDiscovery()
 		// A brief outage must not take working models away mid-conversation.
 		// A fresh bootstrap can nevertheless revoke independent LOCAL sources.
@@ -439,9 +440,36 @@ func (a *AccountModels) fetch(ctx context.Context, id accountIdentity) (outcome 
 	if err != nil {
 		return fail(AccountUnavailable, AccountReasonUnsafe, false)
 	}
+	if id.grant != nil {
+		if !oneBootstrapMatches(raw, id.grant) {
+			return fail(AccountUnavailable, "account_mismatch", false)
+		}
+		if boot.access && (boot.apiBaseURL != id.origin+strings.TrimSuffix(desktopModelsPrefix, "/") || boot.catalogURL != id.origin+desktopModelsPrefix+"models") {
+			return fail(AccountUnavailable, AccountReasonUnsafe, false)
+		}
+		if !boot.access {
+			return fail(AccountNoAccess, "", false)
+		}
+		if boot.capabilitiesURL != id.origin+"/client/models/v1/capabilities" {
+			return fail(AccountUnavailable, AccountReasonUnsupported, false)
+		}
+		if boot.clientCatalogURL != id.origin+"/client/models/v1/preset/models" {
+			boot.clientCatalogURL = ""
+		}
+	}
 	if boot.capabilitiesURL != "" {
 		if data, err := a.get(ctx, boot.capabilitiesURL, id.token); err == nil {
 			boot.capabilities, _ = provider.ParseCapabilities(data)
+		} else if id.grant != nil {
+			return classifyAccountError(err, who)
+		}
+	}
+	if id.grant != nil {
+		if boot.capabilities == nil {
+			return fail(AccountUnavailable, AccountReasonUnsupported, false)
+		}
+		if !boot.sourceCapabilities("preset").Allows("conversation") {
+			return fail(AccountNoAccess, AccountReasonNoModels, false)
 		}
 	}
 	defer func() {
@@ -461,7 +489,9 @@ func (a *AccountModels) fetch(ctx context.Context, id accountIdentity) (outcome 
 		}
 		// Discovery retains independently authorized sources for running and
 		// recovered bindings. The pool separately limits new choices by mode.
-		outcome = a.attachSwitchableCatalogs(ctx, boot, id.token, outcome)
+		if id.grant == nil {
+			outcome = a.attachSwitchableCatalogs(ctx, boot, id.token, outcome)
+		}
 	}()
 	who = a.withPicture(id, boot, who)
 	if !boot.access {
@@ -510,7 +540,11 @@ func (a *AccountModels) fetch(ctx context.Context, id accountIdentity) (outcome 
 		return fail(AccountUnavailable, AccountReasonUnsafe, false)
 	}
 	s := who
-	source.SetModelPolicy(true, boot.defaults)
+	if id.grant == nil {
+		source.SetModelPolicy(true, boot.defaults)
+	} else if !source.UseDesktopCatalogDefaults(boot.defaults) {
+		return fail(AccountNoAccess, AccountReasonNoModels, false)
+	}
 	s.State, s.Label, s.Models = AccountReady, boot.label, len(cat.Names)
 	s.SourceID = source.ID()
 	kinds := source.Kinds()

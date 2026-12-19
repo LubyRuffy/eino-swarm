@@ -122,3 +122,71 @@ func TestFOFAOneInstallationAndSession(t *testing.T) {
 		t.Fatal("removed unrelated gateway record")
 	}
 }
+
+func TestFOFAOneGatewayTrustAndSession(t *testing.T) {
+	cfg, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Remote.HubURL = "https://gateway.example.org"
+	cfg.FOFAOne = FOFAOneConfig{APIOrigin: "https://api.example.org", WebOrigin: "https://login.example.org", GatewayIssuer: "https://accounts.example.org"}
+	for _, issuer := range []string{"http://accounts.example.org", "https://accounts.example.org/login", "https://accounts.example.org/"} {
+		bad := cfg.Snapshot()
+		bad.FOFAOne.GatewayIssuer = issuer
+		if bad.validateOne() == nil {
+			t.Fatal("untrusted external issuer")
+		}
+	}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Update(func(n *Config) error { n.Remote.HubURL = "https://other.example.org"; return nil }); err == nil {
+		t.Fatal("live gateway change")
+	}
+	s := OneSession{Token: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{3}, 32)), Revision: base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{4}, 32)), CASUID: 17, ExpiresAt: time.Now().UTC().Add(time.Hour), APIOrigin: cfg.FOFAOne.APIOrigin}
+	key := OneGatewayGrant{Origin: cfg.Remote.HubURL, Issuer: cfg.FOFAOne.GatewayIssuer, CASUID: s.CASUID, Token: strings.Repeat("d", 64), HostID: strings.Repeat("a", 32), UserID: strings.Repeat("b", 32)}
+	s.Gateway = &key
+	if err := cfg.WriteOneSession(s); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := Load(cfg.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := restored.ReadOneSession()
+	if err != nil || got.Gateway == nil || *got.Gateway != key || got.Token != s.Token {
+		t.Fatal("paired record not restored")
+	}
+	for _, edit := range []func(*Config){
+		func(c *Config) { c.FOFAOne.GatewayIssuer = "" },
+		func(c *Config) { c.FOFAOne.GatewayIssuer = "https://other.example.org" },
+		func(c *Config) { c.Remote.HubURL = "https://other.example.org" },
+	} {
+		c := cfg.Snapshot()
+		edit(c)
+		if v, err := c.ReadOneSession(); err != nil || v.Token != s.Token || v.Gateway != nil || c.WriteOneSession(s) == nil {
+			t.Fatal("model credential survived another gateway or issuer")
+		}
+	}
+	key.CASUID++
+	if cfg.WriteOneSession(s) == nil {
+		t.Fatal("foreign account saved")
+	}
+	key.CASUID = s.CASUID
+	key.Token = strings.Repeat("g", 64)
+	if cfg.WriteOneSession(s) == nil {
+		t.Fatal("malformed model token was saved")
+	}
+	// A damaged model grant must not cause an endless restore/retry loop.
+	broken, _ := json.Marshal(s)
+	if err := cfg.writeRemoteRecord(cfg.oneSessionPath(), broken); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := cfg.ReadOneSession(); err != nil || got.Gateway != nil || got.Token != s.Token {
+		t.Fatal("damaged model grant was restored")
+	}
+	key.Token = s.Token
+	if cfg.WriteOneSession(s) == nil {
+		t.Fatal("desktop token sent to gateway")
+	}
+}

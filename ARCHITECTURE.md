@@ -1038,10 +1038,20 @@ are scoped to that revision. A later binding invalidates an older read.
 New work checks live access in `internal/server`. Automatic schedules use the
 same check before claiming due work, outside the scheduler's locks. The
 `OneModelResolver` extension receives the account ID, revision and gateway
-origin. It must supply a separately authenticated model credential. There
-is no default resolver. Dropping a session or losing access seals the existing
-model catalog. Neither the desktop bearer nor an old device credential is
-eligible for model requests.
+origin. With `fofa_one.gateway_issuer`, the desktop listener installs
+`oneDesktopGateway`. A fresh, eligible login or verified phone starts
+the browser flow with a dedicated candidate and host identity. The resolver
+checks the gateway user, refreshes eligibility and commits the separate
+grant under the same session revision. Restart only restores a saved grant.
+
+Polling and bootstrap both check the current subject. A supplied `cas_uid`
+takes priority. Older gateways must use the NOSEC enrollment username format
+derived from the configured issuer and numeric subject. Bootstrap also checks
+the original host and gateway user IDs. A grant is usable only with the
+Desktop inference and catalog paths on its pinned origin. Auxiliary catalogs
+cannot add another inference route. Access loss cancels pending work and
+removes published models. Sign-out clears local state and makes a best-effort
+request to release only this grant's host.
 
 ## Official server account models
 

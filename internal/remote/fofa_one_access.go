@@ -61,6 +61,10 @@ func (o *OneAccount) applyAccessLocked(access OneAccess) {
 	}
 	if access.State != OneGranted {
 		o.dropModelsLocked()
+		o.allowGateway = false
+		if access.State == OneDenied || access.State == OnePhoneRequired {
+			o.removeGrantLocked()
+		}
 		return
 	}
 	o.scheduleRetry = oneScheduleRetry{}
@@ -70,8 +74,16 @@ func (o *OneAccount) applyAccessLocked(access OneAccess) {
 // Refresh shares an in-flight read within the same session only. An aborted
 // waiter does not cancel another caller's work or the initial access check.
 func (o *OneAccount) Refresh(ctx context.Context) *OneFailure {
+	return o.refreshFor(ctx, "")
+}
+
+func (o *OneAccount) refreshFor(ctx context.Context, revision string) *OneFailure {
 	o.mu.Lock()
 	o.expireLocked()
+	if revision != "" && revision != o.revision {
+		o.mu.Unlock()
+		return oneStale()
+	}
 	if o.session.Token == "" {
 		o.mu.Unlock()
 		return oneError(401, "login_required", "Please sign in.")
@@ -233,6 +245,7 @@ func (o *OneAccount) Verify(ctx context.Context, rev string, in OneVerification)
 		return OneAccess{}, f
 	}
 	o.refresh = nil
+	o.allowGateway = true
 	o.applyAccessLocked(access)
 	return access, nil
 }

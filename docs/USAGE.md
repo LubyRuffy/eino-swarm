@@ -1774,11 +1774,13 @@ desktop after the browser confirms success. The desktop backend reports
 whether the account has an invitation or needs to verify a mainland Chinese
 mobile number. Use the code issued for the same number and login.
 
-The integration provides the backend for a desktop shell. It does not add
-screens. A verified account still needs a configured model integration.
-Without a resolver the desktop reports that models are unavailable. Signing
-out clears this desktop's private session, leaving the website and other
-devices signed in.
+On installations with the model gateway enabled, complete the second
+browser handoff using the same account. Approve this computer if prompted.
+The shell can start work once the account model is ready. After a restart,
+the desktop rechecks eligibility and restores a valid model login without
+opening a browser. Retry model access if the handoff expired or was interrupted.
+To switch accounts, sign out locally and start again. The website and other
+devices stay signed in. This integration supplies the APIs for a desktop shell.
 
 ## Account and a paired phone
 

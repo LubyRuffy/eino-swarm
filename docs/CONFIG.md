@@ -1021,26 +1021,36 @@ empty; `localStorage` only caches the theme for the first paint.
 ## `fofa_one`
 
 Optional, startup-only trust settings for desktop account mode. Omit this
-section for the existing gateway login or local mode. Set both HTTPS origins
-in `config.yaml` and restart the engine to opt in.
+section for the existing gateway login or local mode. Set the two site origins
+in `config.yaml` and restart the engine. Include `gateway_issuer` to enable
+desktop model access through your deployment's gateway.
 
 ```yaml
 fofa_one:
   api_origin: https://api.example.org
   web_origin: https://login.example.org
+  gateway_issuer: https://accounts.example.org
+remote:
+  hub_url: https://gateway.example.org
 ```
 
 Use canonical origins without a path, trailing slash, credentials, query or
 fragment. This requires gateway product mode and account authentication.
-The API origin receives desktop session requests. The web origin is the only
-site the app will open for sign-in. Remote settings edits cannot redirect the
-flow. The desktop listener must use `127.0.0.1` and a port from 1024 to 65535.
+The API origin receives desktop session requests. Website sign-in starts at
+the web origin. Set `gateway_issuer` to the exact HTTPS issuer used by the
+gateway's NOSEC identity source. Desktop authorization starts at
+`remote.hub_url`, which must also stay fixed while this integration runs.
+Leaving the issuer unset enables website sign-in and verification alone.
+While a FOFA One model grant is active, conversations use the Desktop
+catalog and its defaults. Saved personal providers stay on disk for other modes.
+The desktop listener must use `127.0.0.1` and a port from 1024 to 65535.
 An automatically assigned port is supported.
 
 The session lives in `$ZWAI_HOME/remote/fofa-one-session.json` under the same
 private-file and directory checks as device credentials. No invitation state,
-phone number or OTP is persisted in the record. Device credentials remain
-separate and cannot restore a FOFA One login. Ensure that the directory and
+phone number or OTP is persisted in the record. The dedicated model grant
+shares the session file. Existing pairing credentials remain separate and
+cannot restore a FOFA One login. Ensure that the directory and
 its inherited ACLs are private to the account before signing in.
 
 If a full backup uses different desktop origins, stop the engine and use

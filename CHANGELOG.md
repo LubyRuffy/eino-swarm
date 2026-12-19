@@ -8,6 +8,10 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Added
 
+- FOFA One desktop accounts can authorize models after invitation and phone
+  verification, retry a failed handoff and resume a saved model login.
+  Gateway status is available to desktop shells through the local API.
+
 - Added an opt-in FOFA One desktop account API for browser sign-in, invitation
   checks, mobile verification and local sign-out. New work requires current
   access and a separate account model credential. Overdue tasks can recover

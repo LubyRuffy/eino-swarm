@@ -46,10 +46,11 @@ type loginPollResponse struct {
 	Status string `json:"status"`
 	HostID string `json:"host_id"`
 	User   *struct {
-		ID          string `json:"id"`
-		Username    string `json:"username"`
-		DisplayName string `json:"display_name"`
-		AvatarURL   string `json:"avatar_url"`
+		ID          string          `json:"id"`
+		CASUID      json.RawMessage `json:"cas_uid"`
+		Username    string          `json:"username"`
+		DisplayName string          `json:"display_name"`
+		AvatarURL   string          `json:"avatar_url"`
 	} `json:"user"`
 	Approval string `json:"approval_status"`
 }

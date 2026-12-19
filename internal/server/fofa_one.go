@@ -16,6 +16,7 @@ import (
 // SetAccountListener is called before Serve. It does not open a separate port.
 func (s *Server) SetAccountListener(addr net.Addr) {
 	if one := s.remote.One(); one != nil && (s.opts.Mode == ModeDesktop || s.opts.Mode == ModeEngine) {
+		one.EnableDesktopGateway(s.opts.OpenURL, s.opts.Version)
 		one.BindListener(addr)
 	}
 }
@@ -90,7 +91,7 @@ func (s *Server) oneBegin(c *gin.Context, o *remote.OneAccount, retry, openBrows
 	c.JSON(http.StatusAccepted, s.remote.Status())
 }
 
-func (s *Server) oneReadPhone(c *gin.Context, target any) *remote.OneAccount {
+func (s *Server) oneReadRequest(c *gin.Context, target any) *remote.OneAccount {
 	o := s.remote.One()
 	if !onePrivate(c, o) {
 		return nil
@@ -99,7 +100,7 @@ func (s *Server) oneReadPhone(c *gin.Context, target any) *remote.OneAccount {
 	d := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 2048))
 	d.DisallowUnknownFields()
 	if err != nil || media != "application/json" || c.Request.URL.RawQuery != "" || d.Decode(target) != nil || d.Decode(new(any)) != io.EOF {
-		badRequest(c, "invalid verification request")
+		badRequest(c, "invalid desktop request")
 		return nil
 	}
 	return o
@@ -110,7 +111,7 @@ func (s *Server) postOneCode(c *gin.Context) {
 		remote.OnePhone
 		Revision string `json:"session_revision"`
 	}
-	o := s.oneReadPhone(c, &req)
+	o := s.oneReadRequest(c, &req)
 	if o == nil {
 		return
 	}
@@ -127,7 +128,7 @@ func (s *Server) postOneVerify(c *gin.Context) {
 		remote.OneVerification
 		Revision string `json:"session_revision"`
 	}
-	o := s.oneReadPhone(c, &req)
+	o := s.oneReadRequest(c, &req)
 	if o == nil {
 		return
 	}
@@ -137,4 +138,19 @@ func (s *Server) postOneVerify(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+func (s *Server) retryOneModels(c *gin.Context) {
+	var req struct {
+		Revision string `json:"session_revision"`
+	}
+	o := s.oneReadRequest(c, &req)
+	if o == nil {
+		return
+	}
+	if f := o.RetryModels(c.Request.Context(), req.Revision); f != nil {
+		writeOneFailure(c, f)
+		return
+	}
+	c.JSON(http.StatusAccepted, s.remote.Status())
 }

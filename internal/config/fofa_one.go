@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -15,11 +16,12 @@ import (
 )
 
 // FOFAOneConfig opts an installation into the desktop sign-in protocol.
-// Both trust anchors are loaded at startup. The UI cannot redirect an
+// Trust anchors are loaded at startup. The UI cannot redirect an
 // active attempt or a saved session by changing ordinary gateway settings.
 type FOFAOneConfig struct {
-	APIOrigin string `yaml:"api_origin" json:"api_origin"`
-	WebOrigin string `yaml:"web_origin" json:"web_origin"`
+	APIOrigin     string `yaml:"api_origin" json:"api_origin"`
+	WebOrigin     string `yaml:"web_origin" json:"web_origin"`
+	GatewayIssuer string `yaml:"gateway_issuer,omitempty" json:"gateway_issuer,omitempty"`
 }
 
 func (o FOFAOneConfig) Enabled() bool { return o != (FOFAOneConfig{}) }
@@ -31,11 +33,18 @@ func (c *Config) validateOne() error {
 	if !c.Product.FOFA() || c.Remote.AuthMode == RemoteAuthIndependent {
 		return errors.New("config: fofa_one requires account mode and the gateway product")
 	}
-	for _, raw := range []string{c.FOFAOne.APIOrigin, c.FOFAOne.WebOrigin} {
+	anchors := []string{c.FOFAOne.APIOrigin, c.FOFAOne.WebOrigin}
+	if c.FOFAOne.GatewayIssuer != "" {
+		anchors = append(anchors, c.FOFAOne.GatewayIssuer)
+		if _, err := RemoteOrigin(c.Remote.HubURL); err != nil {
+			return err
+		}
+	}
+	for _, raw := range anchors {
 		origin, err := RemoteOrigin(raw)
 		u, parseErr := url.Parse(raw)
 		if err != nil || parseErr != nil || origin != raw || u.Scheme != "https" || u.Hostname() == "" || strings.ContainsAny(raw, "?#%") {
-			return errors.New("config: fofa_one requires two canonical HTTPS origins")
+			return errors.New("config: fofa_one requires canonical HTTPS origins")
 		}
 		if port := u.Port(); port != "" {
 			n, err := strconv.ParseUint(port, 10, 16)
@@ -50,12 +59,48 @@ func (c *Config) validateOne() error {
 // OneSession is private to the desktop backend. Never embed it in Config,
 // a public status, a gateway credential or a diagnostic event.
 type OneSession struct {
-	Token     string    `json:"session_token"`
-	ExpiresAt time.Time `json:"expires_at"`
-	CASUID    int       `json:"cas_uid"`
-	Username  string    `json:"username"`
-	APIOrigin string    `json:"api_origin"`
-	Revision  string    `json:"session_revision"`
+	Token     string           `json:"session_token"`
+	ExpiresAt time.Time        `json:"expires_at"`
+	CASUID    int              `json:"cas_uid"`
+	Username  string           `json:"username"`
+	APIOrigin string           `json:"api_origin"`
+	Revision  string           `json:"session_revision"`
+	Gateway   *OneGatewayGrant `json:"gateway,omitempty"`
+}
+
+// OneGatewayGrant lives only in the same private, atomic record as the
+// desktop session. No ordinary pairing or independent provider reads it.
+type OneGatewayGrant struct {
+	Origin string `json:"origin"`
+	Issuer string `json:"issuer"`
+	CASUID int    `json:"cas_uid"`
+	Token  string `json:"host_token"`
+	HostID string `json:"host_id"`
+	UserID string `json:"user_id"`
+}
+
+// Matches validates the private record before restoration or first use.
+func (g *OneGatewayGrant) Matches(origin, issuer string, uid int) bool {
+	if g == nil || uid <= 0 || g.CASUID != uid || issuer == "" || g.Issuer != issuer || origin == "" || g.Origin != origin {
+		return false
+	}
+	validHex := func(s string, size int) bool {
+		if len(s) != 2*size {
+			return false
+		}
+		_, err := hex.DecodeString(s)
+		return err == nil
+	}
+	return validHex(g.HostID, 16) && validHex(g.UserID, 16) && validHex(g.Token, 32) && g.Token == strings.ToLower(g.Token)
+}
+
+func (c *Config) validOneGateway(s OneSession) bool {
+	g := s.Gateway
+	if g == nil {
+		return true
+	}
+	origin, err := RemoteOrigin(c.Remote.HubURL)
+	return err == nil && g.Token != s.Token && g.Matches(origin, c.FOFAOne.GatewayIssuer, s.CASUID)
 }
 
 // OneOpaque checks the canonical wire representation of a 32-byte proof.
@@ -99,11 +144,14 @@ func (c *Config) ReadOneSession() (OneSession, error) {
 	if json.Unmarshal(raw, &session) != nil || !c.validOneSession(session) {
 		return OneSession{}, nil
 	}
+	if !c.validOneGateway(session) {
+		session.Gateway = nil
+	}
 	return session, nil
 }
 
 func (c *Config) WriteOneSession(session OneSession) error {
-	if c.dataDir == "" || !c.validOneSession(session) {
+	if c.dataDir == "" || !c.validOneSession(session) || !c.validOneGateway(session) {
 		return errors.New("remote: invalid desktop session")
 	}
 	raw, err := json.Marshal(session)

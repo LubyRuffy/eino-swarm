@@ -50,6 +50,21 @@ func (s *AccountSource) SetModelPolicy(configurable bool, defaults map[string]st
 	s.defaults = maps.Clone(defaults)
 }
 
+// UseDesktopCatalogDefaults keeps a dedicated desktop login on its billed
+// source even if an earlier local session saved a preferred personal model.
+func (s *AccountSource) UseDesktopCatalogDefaults(defaults map[string]string) bool {
+	name := chooseName(s.conversationalNames(), defaults["conversation"])
+	if name == "" {
+		return false
+	}
+	s.SetModelPolicy(false, defaults)
+	if s.defaults == nil {
+		s.defaults = make(map[string]string)
+	}
+	s.defaults["conversation"] = name
+	return true
+}
+
 // SetAccountOwner separates saved overrides when the same gateway source id is
 // reused for several accounts. Token renewal does not change this identity.
 func (s *AccountSource) SetAccountOwner(owner string) { s.owner = owner }

@@ -244,6 +244,7 @@ func New(opts Options) (*Server, error) {
 		api.POST("/remote/logout", s.postRemoteLogout)
 		api.POST("/remote/fofa-one/phone/codes", s.postOneCode)
 		api.POST("/remote/fofa-one/phone/verify", s.postOneVerify)
+		api.POST("/remote/fofa-one/models/retry", s.retryOneModels)
 		api.DELETE("/remote/login", s.deleteRemoteLogin)
 		api.PUT("/remote/token", s.putRemoteToken)
 		api.POST("/remote/offer", s.postRemoteOffer)

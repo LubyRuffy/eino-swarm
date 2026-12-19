@@ -23,7 +23,10 @@ type OneAccount struct {
 	models        *AccountModels
 	resolver      OneModelResolver
 	modelCancel   context.CancelFunc
+	catalogCancel context.CancelFunc
 	modelAttempt  uint64
+	gatewayState  OneGatewayStatus
+	allowGateway  bool
 	scheduleRetry oneScheduleRetry
 	port          int
 	stopped       bool
@@ -116,6 +119,7 @@ func (o *OneAccount) installLocked(s config.OneSession) {
 }
 
 func (o *OneAccount) clearLocked() {
+	o.allowGateway = false
 	o.endAttemptLocked("")
 	if o.expiry != nil {
 		o.expiry.Stop()
@@ -136,6 +140,7 @@ func (o *OneAccount) clearLocked() {
 }
 
 func (o *OneAccount) signOutLocked() {
+	o.retireGrantLocked()
 	o.clearLocked()
 	o.cleanupFailed = o.cfg.RemoveOneSession() != nil
 	if o.cleanupFailed {
@@ -192,6 +197,7 @@ func (o *OneAccount) status() Status {
 			access = OneAccess{State: OneUnavailable}
 		}
 		st.FOFAOneAccess = &access
+		st.Gateway = o.gatewayStatusLocked(access.State)
 		st.ModelReady = access.State == OneGranted && o.modelReadyLocked()
 		st.CanStartAgent = st.ModelReady
 	}
@@ -336,6 +342,7 @@ func (o *OneAccount) Complete(ctx context.Context, state, code string) *OneFailu
 		return oneError(500, o.loginError, "Could not save the desktop session.")
 	}
 	o.endAttemptLocked("")
+	o.allowGateway = true
 	o.installLocked(s)
 	return nil
 }

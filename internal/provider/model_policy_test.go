@@ -419,3 +419,25 @@ func TestGatewayFunctionalCatalogPublishesTypedVoiceNames(t *testing.T) {
 		}
 	}
 }
+
+func TestFOFAOneDesktopCatalogStaysOnServer(t *testing.T) {
+	cfg := configFor(t, true)
+	cfg.Models.DefaultSource = config.DefaultSourceProvider
+	own := cfg.Models.Default
+	p := New(cfg)
+	src := accountSourceFor(t, "https://gateway.example.org/client/desktop/v1", "private")
+	if !src.UseDesktopCatalogDefaults(map[string]string{"conversation": "server-model-2"}) {
+		t.Fatal("missing default conversation")
+	}
+	p.SetAccountSource(src)
+	if !p.OfficialOnly() || p.DefaultProviderID() != src.ID() || p.ValidateConversationSelection(own, "") == nil {
+		t.Fatal("personal override was allowed")
+	}
+	if model, err := p.StoredConversationModel(own, ""); err != nil || model.ID != src.ID() || model.Model != "server-model-2" {
+		t.Fatal("restored personal model routed outside the login")
+	}
+	p.SetAccountSource(nil)
+	if cfg.Models.Default != own || p.OfficialOnly() {
+		t.Fatal("changed the saved personal model")
+	}
+}

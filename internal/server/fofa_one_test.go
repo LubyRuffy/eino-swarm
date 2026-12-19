@@ -96,6 +96,12 @@ func TestFOFAOneDesktopRoutesAndWork(t *testing.T) {
 		t.Fatal("incorrect startup")
 	}
 	call("GET", account+"/status?refresh_access=1", "", 401)
+	const retryModels = account + "/fofa-one/models/retry"
+	call("POST", retryModels, `{}`, 401)
+	call("POST", retryModels, `{"host_token":"unexpected"}`, 400)
+	call("POST", retryModels, `{}`, 403, "Host", "untrusted.example")
+	call("POST", retryModels, `{}`, 403, "X-Forwarded-For", "127.0.0.1")
+	call("POST", retryModels+"?force=1", `{}`, 400)
 	call("GET", account+"/status", "", 403, "Host", "untrusted.example")
 	call("POST", login, `{"open_browser":true}`, 403, "X-Forwarded-For", "127.0.0.1")
 	call("DELETE", login, "", 403, "X-Forwarded-For", "127.0.0.1")
