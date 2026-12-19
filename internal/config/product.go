@@ -49,7 +49,7 @@ func (p ProductConfig) FOFA() bool { return p.Resolved() == ProductModeFOFA }
 func (c *Config) validateProduct() error {
 	switch strings.ToLower(strings.TrimSpace(c.Product.Mode)) {
 	case "", ProductModeFOFA, ProductModeLocal:
-		return nil
+		return c.validateOne()
 	default:
 		return ErrInvalidProductMode
 	}

@@ -31,6 +31,10 @@ func (s *Server) answerTurn(c *gin.Context) {
 	if len(req.Answers) == 0 {
 		req.Answers = nil
 	}
+	// Answering can restart a parked model turn.
+	if s.remote.One() != nil && s.rejectSignedOut(c) {
+		return
+	}
 	err := s.engine.AnswerTurnInput(th.ID, engine.AskInput{
 		RequirePlanning: th.PlanMode || req.PlanningOnly,
 		ExpectedTurnID:  req.ExpectedTurnID, CallID: req.CallID, Answers: req.Answers, Text: req.Text,

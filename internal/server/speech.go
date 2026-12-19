@@ -54,6 +54,9 @@ func (s *Server) conversationSpeech(c *gin.Context) *speech.Service {
 
 func (s *Server) admitSpeech(c *gin.Context) bool {
 	c.Header("Cache-Control", "no-store")
+	if s.remote.One() != nil && s.rejectSignedOut(c) {
+		return false
+	}
 	select {
 	case s.audioCalls <- struct{}{}:
 		return true

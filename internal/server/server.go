@@ -107,6 +107,7 @@ func New(opts Options) (*Server, error) {
 	// policy on a loopback port is how a random web page in another tab gets
 	// to read the user's conversations. Same-origin only, no exceptions.
 	r.MaxMultipartMemory = maxUploadMemory
+	r.GET(remote.OneCallbackPath, s.oneCallback)
 
 	api := r.Group("/api")
 	api.Use(s.rejectForeignOrigin(), s.requireStartupReady())
@@ -241,6 +242,8 @@ func New(opts Options) (*Server, error) {
 		api.GET("/remote/status", s.getRemoteStatus)
 		api.POST("/remote/login", s.postRemoteLogin)
 		api.POST("/remote/logout", s.postRemoteLogout)
+		api.POST("/remote/fofa-one/phone/codes", s.postOneCode)
+		api.POST("/remote/fofa-one/phone/verify", s.postOneVerify)
 		api.DELETE("/remote/login", s.deleteRemoteLogin)
 		api.PUT("/remote/token", s.putRemoteToken)
 		api.POST("/remote/offer", s.postRemoteOffer)

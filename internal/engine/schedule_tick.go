@@ -86,7 +86,26 @@ type claimedFire struct {
 	manual     bool
 }
 
+// SetScheduleAdmission installs an optional account check for automatic
+// starts. Manual starts go through the HTTP admission check.
+func (e *Engine) SetScheduleAdmission(check func() bool) {
+	e.schedMu.Lock()
+	defer e.schedMu.Unlock()
+	e.scheduleAdmission = check
+}
+
 func (e *Engine) fireDueSchedules() {
+	e.schedMu.Lock()
+	check := e.scheduleAdmission
+	e.schedMu.Unlock()
+	if check != nil {
+		// Avoid polling a remote API on idle ticks. Admission may do network
+		// I/O, so don't hold a claim, engine lock or store transaction across it.
+		due, err := e.store.ListDue(e.clock())
+		if err != nil || len(due) == 0 || !check() {
+			return
+		}
+	}
 	done, err := e.beginAdmission()
 	if err != nil {
 		return

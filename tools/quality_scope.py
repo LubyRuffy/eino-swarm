@@ -398,7 +398,8 @@ def scope(paths: set[str], *, full: bool = False) -> dict[str, bool | str]:
 
     infra = matches(".github/workflows/quality.yml", "tools/quality_scope.py", "tools/test_quality_scope.py", "Makefile")
     release = full or matches("tools/release*.py", "tools/test_release*.py", "internal/release/*",
-                              "tools/native_macos_case.py", "tools/test_native_macos_case.py")
+                              "tools/native_macos_case.py", "tools/test_native_macos_case.py",
+                              "tools/native_windows_*.ps1")
     go_inputs = full or infra or matches("internal/*/testdata/*", "internal/desktop/*.icns", "internal/desktop/*.png",
                                                "internal/conversationdoc/fonts/*")
     offline_inputs = full or infra or matches("evals/*", "tools/native_*.m", "tools/native_*.swift", "tools/native_*.go.txt")

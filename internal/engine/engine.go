@@ -144,11 +144,12 @@ type Engine struct {
 	// Separate from scheduler time and actual request-duration telemetry.
 	answerRecoveryClock timing.Clock
 
-	schedMu       sync.Mutex
-	schedStop     chan struct{}
-	schedWG       sync.WaitGroup
-	fireMu        sync.Mutex
-	oneShotClaims map[string]string // schedule ID to the preparing run ID, guarded by fireMu
+	schedMu           sync.Mutex
+	schedStop         chan struct{}
+	scheduleAdmission func() bool
+	schedWG           sync.WaitGroup
+	fireMu            sync.Mutex
+	oneShotClaims     map[string]string // schedule ID to the preparing run ID, guarded by fireMu
 
 	index ThreadIndex
 

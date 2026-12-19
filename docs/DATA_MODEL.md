@@ -7,6 +7,29 @@ private release receipts are separate files:
 $ZWAI_HOME (default ~/.zwai-swarm)/zwai.db
 ```
 
+Desktop account mode stores a single private record in
+`$ZWAI_HOME/remote/fofa-one-session.json` (0600, or an owner-restricted
+Windows ACL). The JSON fields are `session_token`, `expires_at` (RFC 3339),
+`cas_uid` (positive integer), `username`, `api_origin` and `session_revision`.
+The bearer and revision are distinct 32-byte values encoded as unpadded
+base64url. Only the desktop backend reads the bearer. The account status
+exposes the revision so requests from an earlier login can be rejected.
+
+At startup the engine requires a private regular file, a valid unexpired
+record and an exact match with `fofa_one.api_origin`. It rechecks access
+online before enabling work. An invalid or expired record cannot restore
+a login. Local logout, expiry of a running session and a confirmed invalid
+session clear the in-memory account and remove this record. Phone numbers,
+verification codes, permissions and model credentials are never stored here.
+
+Backups exclude the desktop session and temporary credential writes, even
+when they include secrets. An archive containing either is rejected.
+A full restore with secrets replaces the remote directory, so the next
+launch needs a new desktop sign-in. A restore without secrets leaves local
+credentials in place. A running engine refuses full restores that would
+change either startup origin. An offline full restore keeps the archived
+origins in `config.yaml` for the next launch.
+
 Phone pairing keys are not in this database. `$ZWAI_HOME/remote/host_token` and
 `$ZWAI_HOME/remote/identity` are 0600 files under the private remote directory.
 `host_token` accepts a legacy raw token or a schema-1 JSON record containing
@@ -1146,6 +1169,7 @@ $ZWAI_HOME (default ~/.zwai-swarm)/
 ├── remote/                    private connection state (0700)
 │   ├── identity               long-term X25519 identity (0600)
 │   ├── host_token             legacy token or bound authorized receipt (0600)
+│   ├── fofa-one-session.json  desktop session bound to its API origin (0600)
 │   └── pending-host-token-*   bounded retry candidates (0600)
 ├── inputs/
 │   └── th_ab12…/              pasted images, named by `img_` id

@@ -504,7 +504,8 @@ func (s *Server) continueTurn(c *gin.Context) {
 		badRequest(c, "continue must be true or false")
 		return
 	}
-	if s.rejectSignedOut(c) {
+	// A negative decision must remain available after revocation.
+	if (*req.Continue || s.remote.One() == nil) && s.rejectSignedOut(c) {
 		return
 	}
 	if err := s.engine.ContinueTurnTarget(th.ID, *req.Continue, req.ContinueTarget); err != nil {

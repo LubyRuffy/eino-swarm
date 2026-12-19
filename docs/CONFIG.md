@@ -1018,6 +1018,35 @@ first-class config so a new window keeps them. Desktop binds a fresh loopback
 port per engine, so a relaunch opens on an origin whose `localStorage` is
 empty; `localStorage` only caches the theme for the first paint.
 
+## `fofa_one`
+
+Optional, startup-only trust settings for desktop account mode. Omit this
+section for the existing gateway login or local mode. Set both HTTPS origins
+in `config.yaml` and restart the engine to opt in.
+
+```yaml
+fofa_one:
+  api_origin: https://api.example.org
+  web_origin: https://login.example.org
+```
+
+Use canonical origins without a path, trailing slash, credentials, query or
+fragment. This requires gateway product mode and account authentication.
+The API origin receives desktop session requests. The web origin is the only
+site the app will open for sign-in. Remote settings edits cannot redirect the
+flow. The desktop listener must use `127.0.0.1` and a port from 1024 to 65535.
+An automatically assigned port is supported.
+
+The session lives in `$ZWAI_HOME/remote/fofa-one-session.json` under the same
+private-file and directory checks as device credentials. No invitation state,
+phone number or OTP is persisted in the record. Device credentials remain
+separate and cannot restore a FOFA One login. Ensure that the directory and
+its inherited ACLs are private to the account before signing in.
+
+If a full backup uses different desktop origins, stop the engine and use
+the offline restore command. Check the restored sites before restarting.
+The [desktop session](DATA_MODEL.md) stays out of backups.
+
 ## `remote`
 
 Phone pairing over pairlink. Off by default. Settings → Phone does not show

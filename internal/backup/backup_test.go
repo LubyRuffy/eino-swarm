@@ -181,6 +181,52 @@ func archiveHas(t *testing.T, path, needle string) bool {
 	return false
 }
 
+func TestFOFAOneBackupTrustAndSession(t *testing.T) {
+	src := seed(t)
+	writeText(t, filepath.Join(src.cfg.RemoteDir(), config.OneSessionFile), "private-desktop-session")
+	writeText(t, filepath.Join(src.cfg.RemoteDir(), ".remote-record-51"), "unfinished-secret")
+	src.cfg.FOFAOne = config.FOFAOneConfig{APIOrigin: "https://api.example.org", WebOrigin: "https://login.example.org"}
+	if err := src.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "desktop.zwai-backup")
+	if _, err := Create(t.Context(), Options{DataDir: src.dir, Kind: KindFull, Output: path}); err != nil {
+		t.Fatal(err)
+	}
+	if archiveHas(t, path, "private-desktop-session") || archiveHas(t, path, "unfinished-secret") ||
+		!archiveHas(t, path, "source-remote") || !archiveHas(t, path, src.cfg.FOFAOne.WebOrigin) {
+		t.Fatal("incorrect private data in backup")
+	}
+	for _, rel := range []string{"remote/" + config.OneSessionFile, "Remote/FOFA-ONE-session.JSON", "remote/.remote-record-1"} {
+		if _, err := archiveFilePath(archiveFileName(rel)); !errors.Is(err, ErrInvalid) {
+			t.Fatal("portable desktop credential", rel)
+		}
+	}
+	dest := t.TempDir()
+	opt := RestoreOptions{DataDir: dest, Path: path, Confirm: true, Replace: true, LiveOne: &config.FOFAOneConfig{}}
+	if _, err := Restore(t.Context(), opt); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "origins") {
+		t.Fatalf("live trust switch: %v", err)
+	}
+	if files, err := os.ReadDir(dest); err != nil || len(files) != 0 {
+		t.Fatal("failed preflight changed the destination")
+	}
+	opt.LiveOne = nil
+	if _, err := Restore(t.Context(), opt); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := config.Load(dest)
+	if err != nil || restored.FOFAOne != src.cfg.FOFAOne {
+		t.Fatalf("offline origins: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(restored.RemoteDir(), config.OneSessionFile)); !os.IsNotExist(err) {
+		t.Fatal("restored a login")
+	}
+	raw, err := os.ReadFile(restored.Path())
+	if err != nil || checkOneOrigins(raw, restored.FOFAOne) != nil || checkOneOrigins([]byte("!invalid: ["), restored.FOFAOne) == nil {
+		t.Fatal("startup policy preflight")
+	}
+}
+
 func TestFullBackupRoundTripKeepsUserData(t *testing.T) {
 	src := seed(t)
 	out := filepath.Join(t.TempDir(), "full.zwai-backup")

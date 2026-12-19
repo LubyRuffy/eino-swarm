@@ -59,9 +59,9 @@ func collectTree(ctx context.Context, dataDir, rel string, skip map[string]struc
 		if itemRel == "." || strings.HasPrefix(itemRel, "../") {
 			return invalidf("path %s", itemRel)
 		}
-		// A conversation left out of the snapshot must not contribute a
-		// half-written workspace either.
-		if skippedThreadPath(itemRel, skip) {
+		// Exclude live desktop logins even from backups with secrets, and
+		// leave out the workspace of any skipped conversation.
+		if privateLoginPath(itemRel) || skippedThreadPath(itemRel, skip) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -114,6 +114,12 @@ func collectTree(ctx context.Context, dataDir, rel string, skip map[string]struc
 		return nil, err
 	}
 	return items, nil
+}
+
+func privateLoginPath(rel string) bool {
+	dir, name, _ := strings.Cut(rel, "/")
+	return strings.EqualFold(dir, "remote") && (strings.EqualFold(name, config.OneSessionFile) ||
+		strings.HasPrefix(strings.ToLower(name), ".remote-record-"))
 }
 
 // skippedThreadPath is a conversation's own inputs, plan or workspace.

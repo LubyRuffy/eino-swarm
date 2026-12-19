@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"github.com/LubyRuffy/eino-swarm/internal/config"
 )
 
 const (
@@ -125,6 +127,9 @@ type RestoreOptions struct {
 	Confirm        bool
 	Replace        bool
 	ReplaceProject bool
+	// A running engine cannot switch sign-in origins without a restart.
+	// A standalone restore has no active login flow.
+	LiveOne *config.FOFAOneConfig
 }
 
 type conflictError struct {

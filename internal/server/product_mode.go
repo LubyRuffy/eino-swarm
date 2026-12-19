@@ -19,6 +19,16 @@ func (s *Server) rejectSignedOut(c *gin.Context) bool {
 	if s == nil || s.engine == nil || s.remote == nil {
 		return false
 	}
+	if one := s.remote.One(); one != nil {
+		if !onePrivate(c, one) {
+			return true
+		}
+		if f := one.Admit(c.Request.Context()); f != nil {
+			writeOneFailure(c, f)
+			return true
+		}
+		return false
+	}
 	cfg := s.engine.Config()
 	if cfg == nil || !cfg.Snapshot().Product.FOFA() {
 		return false

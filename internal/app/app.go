@@ -163,6 +163,9 @@ func New(opts Options) (*App, error) {
 	host.SetVersion(opts.Version)
 	host.SetSearch(idx)
 	srv.SetRemote(host)
+	if one := host.One(); one != nil {
+		eng.SetScheduleAdmission(one.AdmitScheduled)
+	}
 	peers := desktoppair.New(cfg, desktopPeerSource(peerresource.New(eng), peerfiles.New(eng)))
 	installPeerTools(eng, peers)
 	srv.SetSearch(idx)
@@ -225,6 +228,7 @@ func (a *App) listen() (string, error) {
 		}
 	}
 	a.listener = ln
+	a.Server.SetAccountListener(ln.Addr())
 	reqCtx, stop := context.WithCancel(context.Background())
 	a.httpStop = stop
 	a.http = &http.Server{

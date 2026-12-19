@@ -43,6 +43,7 @@ type Config struct {
 	ModelTimeouts ModelTimeoutConfig `yaml:"model_timeouts,omitempty" json:"model_timeouts"`
 	// Product is omitted while the install stays on the default FOFA behavior.
 	Product ProductConfig `yaml:"product,omitempty" json:"product,omitempty"`
+	FOFAOne FOFAOneConfig `yaml:"fofa_one,omitempty" json:"fofa_one,omitzero"`
 
 	// dataDir is where this config was loaded from. Not serialized: the file
 	// cannot meaningfully record its own location.
@@ -966,7 +967,13 @@ func (c *Config) Replace(next *Config) error {
 		return fmt.Errorf("config: nothing to apply")
 	}
 	snapshot := next.Snapshot()
-	return c.Update(func(candidate *Config) error { candidate.publish(snapshot); return nil })
+	return c.Update(func(candidate *Config) error {
+		// Let Update reject a live change of desktop trust anchors instead
+		// of silently saving the running origins over the replacement.
+		candidate.FOFAOne = snapshot.FOFAOne
+		candidate.publish(snapshot)
+		return nil
+	})
 }
 
 // SlogLevel maps the configured level name to its slog value, defaulting to

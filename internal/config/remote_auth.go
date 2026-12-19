@@ -62,6 +62,10 @@ func RemoteOrigin(raw string) (string, error) {
 }
 
 func (c *Config) ReadRemoteCredential() (RemoteCredential, error) {
+	// Old device grants cannot stand in for this desktop's current account.
+	if c.FOFAOne.Enabled() {
+		return RemoteCredential{}, nil
+	}
 	raw, err := privateRemoteRead(c.remoteTokenPath())
 	if os.IsNotExist(err) {
 		return RemoteCredential{}, nil

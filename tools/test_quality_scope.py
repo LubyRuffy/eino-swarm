@@ -21,6 +21,11 @@ class QualityScopeTests(unittest.TestCase):
             self.assertTrue(selected["tools"] and selected["offline_inputs"], path)
         self.assertFalse(scope({"docs/TESTING.md"})["offline_inputs"])
 
+    def test_native_windows_scripts_select_the_release_harness(self):
+        for fixture in ("batch", "case", "task"):
+            path = f"tools/native_windows_{fixture}.ps1"
+            self.assertTrue(scope({path})["release"], path)
+
     def test_audit_distinguishes_implementation_from_tests_specs_and_infrastructure(self):
         files = b"tools/model_check.py\0models/speech/SpeechEventDispatch.tla\0frontend/src/lib/speech-stream.test.ts\0"
         with mock.patch("quality_scope.subprocess.check_output", return_value=files):

@@ -1,5 +1,13 @@
 # Testing
 
+For desktop account changes, run
+`go test -race -count=1 -run TestFOFAOne ./internal/config ./internal/remote ./internal/server ./internal/app ./internal/engine ./internal/backup`.
+Use a private test directory. The tests use loopback servers, exercise
+the browser handoff, challenge and access errors, session cleanup,
+schedule recovery and backup boundaries. They need no live account,
+SMS delivery or model credentials. Verify a real browser callback and
+provider delivery separately in the intended environment.
+
 For desktop release trials, follow the [UTM plan](RELEASE.md#utm-desktop-gate).
 Run `python3 -B -m unittest test_release_native test_release_windows test_native_macos_pool test_native_macos_queue test_native_macos_resilience test_native_macos_input_evidence` in `tools`.
 Check unknown requests, digest changes, missing or reused case evidence,

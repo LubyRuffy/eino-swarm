@@ -11,7 +11,32 @@ import (
 	"time"
 
 	"github.com/LubyRuffy/eino-swarm/internal/config"
+	"github.com/LubyRuffy/eino-swarm/internal/server"
 )
+
+func TestFOFAOneEngineBindsItsOwnListener(t *testing.T) {
+	cfg, err := config.Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.FOFAOne = config.FOFAOneConfig{APIOrigin: "https://api.example.org", WebOrigin: "https://login.example.org"}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(Options{DataDir: cfg.DataDir(), Addr: "127.0.0.1:0", Mode: server.ModeEngine, Mock: true, NoAssets: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Shutdown(t.Context())
+	base, err := a.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := a.Remote.One()
+	if o == nil || base != "http://"+o.LocalAddress() || o.AdmitScheduled() || a.Remote.Status().CanStartAgent {
+		t.Fatal("engine did not start in restricted desktop account mode")
+	}
+}
 
 func TestNewDoesNotWaitForRemoteRegistration(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})

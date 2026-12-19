@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,13 +78,9 @@ func TestWindowsPrivateGatewayCredentialReachesHTTPAndWideACLRevokesModels(t *te
 	accountWindowsACL(t, path, safe)
 	pool := provider.New(cfg)
 	account := NewAccountModels(cfg, pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if state := account.Refresh(t.Context()); state.State != AccountReady || pool.AccountSourceID() != accountModelsSourceID || len(g.seen()) != 2 {
-		t.Fatal("private Windows credential did not reach the real bootstrap/catalog HTTP adapters")
-	}
-	for _, path := range g.seen() {
-		if path != "/client/desktop/v1/bootstrap" && path != "/client/desktop/v1/models" {
-			t.Fatal("account refresh reached an unexpected route")
-		}
+	want := []string{"/client/desktop/v1/bootstrap", "/client/models/v1/capabilities", "/client/desktop/v1/models"}
+	if state := account.Refresh(t.Context()); state.State != AccountReady || pool.AccountSourceID() != accountModelsSourceID || !slices.Equal(g.seen(), want) {
+		t.Fatalf("unexpected private Windows credential refresh: state %q, routes %q", state.State, g.seen())
 	}
 	before := len(g.seen())
 	accountWindowsACL(t, path, "O:"+sid+"D:P(A;;FA;;;"+sid+")(A;;FR;;;WD)")
@@ -91,7 +88,7 @@ func TestWindowsPrivateGatewayCredentialReachesHTTPAndWideACLRevokesModels(t *te
 		t.Fatal("unsafe Windows credential retained models or sent another gateway request")
 	}
 	accountWindowsACL(t, path, safe)
-	if state := account.Refresh(t.Context()); state.State != AccountReady || pool.AccountSourceID() != accountModelsSourceID || len(g.seen()) != before+2 {
+	if state := account.Refresh(t.Context()); state.State != AccountReady || pool.AccountSourceID() != accountModelsSourceID || !slices.Equal(g.seen(), slices.Concat(want, want)) {
 		t.Fatal("restored private credential could not refresh its gateway models")
 	}
 }

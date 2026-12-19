@@ -14,6 +14,7 @@ import (
 // LoginStatus is safe for the local UI. Device codes, proof and credentials
 // never cross the local REST boundary or enter operational diagnostics.
 type LoginStatus struct {
+	CASUID          int    `json:"cas_uid,omitempty"`
 	State           string `json:"state"`
 	UserCode        string `json:"user_code,omitempty"`
 	VerificationURI string `json:"verification_uri,omitempty"`

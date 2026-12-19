@@ -25,6 +25,19 @@ func (s *Server) getRemoteStatus(c *gin.Context) {
 		})
 		return
 	}
+	if o := s.remote.One(); o != nil {
+		if !onePrivate(c, o) {
+			return
+		}
+		if c.Query("refresh_access") == "1" {
+			if f := o.Refresh(c.Request.Context()); f != nil {
+				writeOneFailure(c, f)
+				return
+			}
+		}
+		c.JSON(http.StatusOK, s.remote.Status())
+		return
+	}
 	status := s.remote.Status()
 	status.LoginAvailable = true
 	c.JSON(http.StatusOK, status)
@@ -105,6 +118,7 @@ func (s *Server) postRemoteLogin(c *gin.Context) {
 		Confirmed     bool `json:"confirmed"`
 		EnableAccount bool `json:"enable_account"`
 		OpenBrowser   bool `json:"open_browser"`
+		Retry         bool `json:"retry"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1024))
 	decoder.DisallowUnknownFields()
@@ -115,6 +129,14 @@ func (s *Server) postRemoteLogin(c *gin.Context) {
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF || request.NewDevice && !request.Confirmed {
 		badRequest(c, "new device login requires explicit confirmation")
+		return
+	}
+	if one := s.remote.One(); one != nil {
+		s.oneBegin(c, one, request.Retry, request.OpenBrowser, request.NewDevice)
+		return
+	}
+	if request.Retry {
+		badRequest(c, "retry requires desktop sign-in")
 		return
 	}
 	var openBrowser func(string) error
@@ -143,6 +165,14 @@ func (s *Server) postRemoteLogin(c *gin.Context) {
 func (s *Server) deleteRemoteLogin(c *gin.Context) {
 	if s.remote == nil {
 		remoteOffline(c, "remote is not running")
+		return
+	}
+	if one := s.remote.One(); one != nil {
+		if !onePrivate(c, one) {
+			return
+		}
+		one.Cancel(c.Query("dismiss") == "1")
+		c.JSON(http.StatusOK, s.remote.Status())
 		return
 	}
 	s.remote.CancelLogin()
