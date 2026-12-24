@@ -30,6 +30,13 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Fixed
 
+- Gateway hosted-tool turns keep thinking, each cloud-tool batch and the answer
+  in the order they ran. Later thinking no longer folds back into the first
+  thought after collapse, refresh or phone history. `message_id` still identifies
+  the model output; `reasoning_segment` distinguishes incremental paragraphs
+  inside that output. Older unsegmented history and local-tool turns stay as
+  they were.
+
 - The manager can cite earlier short tool results on its first graph write
   even after four newer results. Its instructions clarify how to record work
   outcomes and when a relationship needs two declared subjects. When
