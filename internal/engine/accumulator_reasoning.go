@@ -12,19 +12,26 @@ func (e *Engine) bindAccumulator(a *accumulator) {
 		return
 	}
 	e.mu.Lock()
-	if e.accumulators == nil {
-		e.accumulators = map[string]*accumulator{}
+	var prev *accumulator
+	if e.accumulators != nil {
+		prev = e.accumulators[a.threadID]
 	}
-	prev := e.accumulators[a.threadID]
-	e.accumulators[a.threadID] = a
 	e.mu.Unlock()
 	// A later manager check replaces the live accumulator while a retained
 	// worker can still be emitting the same output. Copy only cursors that
 	// already split at a hosted-tool boundary; unsegmented cumulative
-	// paragraphs must keep replaying their full text.
+	// paragraphs must keep replaying their full text. Adopt before publishing
+	// so a hosted-tool receipt that arrives in this window cannot flush the
+	// continuing paragraph from segment 0.
 	if prev != nil && prev != a {
 		a.adoptSplitReasoningCursors(prev)
 	}
+	e.mu.Lock()
+	if e.accumulators == nil {
+		e.accumulators = map[string]*accumulator{}
+	}
+	e.accumulators[a.threadID] = a
+	e.mu.Unlock()
 }
 
 func (e *Engine) unbindAccumulator(threadID string, acc *accumulator) {

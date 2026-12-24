@@ -537,6 +537,55 @@ func TestRetainedWorkerKeepsHostedThinkingCursorAcrossManagerChecks(t *testing.T
 	}
 }
 
+// A retained worker can hit another hosted-tool batch after the next manager
+// check has replaced the accumulator. That later batch must still flush the
+// current paragraph as its own segment, not restart the output at segment 0.
+func TestRetainedWorkerHostedToolStillSplitsAfterManagerCheck(t *testing.T) {
+	e := newTestEngine(t)
+	th, err := e.CreateThread("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(first); err != nil {
+		t.Fatal(err)
+	}
+	acc := newAccumulator(e, th.ID, first.ID, 0)
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyGenerationStarted, AgentID: "worker", Role: "researcher", MessageID: "output"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "A"})
+	e.recordGatewayTool(th.ID, first.ID, "worker", provider.GatewayToolLifecycle{
+		RequestID: "req", CallID: "first", ToolName: "inventory_lookup", Status: "started",
+		ReasoningSoFar: "A",
+	})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "AB"})
+	acc.flushAll()
+
+	later := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(later); err != nil {
+		t.Fatal(err)
+	}
+	next := newAccumulator(e, th.ID, later.ID, 0)
+	next.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "ABC"})
+	e.recordGatewayTool(th.ID, later.ID, "worker", provider.GatewayToolLifecycle{
+		RequestID: "req", CallID: "second", ToolName: "inventory_lookup", Status: "started",
+		ReasoningSoFar: "ABC",
+	})
+	next.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "ABCD"})
+	next.flushAll()
+
+	laterEvents, err := e.store.ListTurnEvents(later.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thoughts := reasoningThoughts(t, laterEvents)
+	if len(thoughts) != 2 || thoughts[0].Text != "BC" || thoughts[1].Text != "D" {
+		t.Fatalf("a later hosted-tool batch lost the continuing worker paragraph: %+v", thoughts)
+	}
+	if thoughts[0].MessageID != "output" || thoughts[1].MessageID != "output" || thoughts[0].ReasoningSegment == 0 || thoughts[0].ReasoningSegment == thoughts[1].ReasoningSegment {
+		t.Fatalf("a later hosted-tool batch rewound the continuing worker output: %+v", thoughts)
+	}
+}
+
 // Unsegmented worker thinking is still the cumulative paragraph. A later
 // manager check must keep replaying that full text, not only the new suffix.
 func TestRetainedWorkerUnsegmentedThinkingStillReplaysTheFullParagraph(t *testing.T) {
