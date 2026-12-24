@@ -15,14 +15,53 @@ func (e *Engine) bindAccumulator(a *accumulator) {
 	if e.accumulators == nil {
 		e.accumulators = map[string]*accumulator{}
 	}
+	prev := e.accumulators[a.threadID]
 	e.accumulators[a.threadID] = a
 	e.mu.Unlock()
+	// A later manager check replaces the live accumulator while a retained
+	// worker can still be emitting the same output. Copy only cursors that
+	// already split at a hosted-tool boundary; unsegmented cumulative
+	// paragraphs must keep replaying their full text.
+	if prev != nil && prev != a {
+		a.adoptSplitReasoningCursors(prev)
+	}
+}
+
+func (e *Engine) unbindAccumulator(threadID string, acc *accumulator) {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if acc != nil && e.accumulators[threadID] != acc {
+		return
+	}
+	delete(e.accumulators, threadID)
 }
 
 func (e *Engine) liveAccumulator(threadID string) *accumulator {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.accumulators[threadID]
+}
+
+func (a *accumulator) adoptSplitReasoningCursors(prev *accumulator) {
+	prev.mu.Lock()
+	adopted := make(map[string]reasoningCursor, len(prev.cursors))
+	for agentID, cursor := range prev.cursors {
+		if cursor.flushed != "" || cursor.segment > 0 {
+			adopted[agentID] = cursor
+		}
+	}
+	prev.mu.Unlock()
+	if len(adopted) == 0 {
+		return
+	}
+	a.mu.Lock()
+	for agentID, cursor := range adopted {
+		a.cursors[agentID] = cursor
+	}
+	a.mu.Unlock()
 }
 
 func (a *accumulator) reasoningSegment(n swarm.Notification) int {
@@ -88,8 +127,20 @@ func (a *accumulator) splitForHostedToolLocked(agentID, providerReasoning string
 	if messageID == "" {
 		messageID = cursor.messageID
 	}
+	providerInc := ""
+	if providerReasoning != "" {
+		providerInc = reasoningIncrement(providerReasoning, cursor.flushed)
+	}
 	if strings.TrimSpace(text) == "" {
-		text = reasoningIncrement(providerReasoning, cursor.flushed)
+		text = providerInc
+	} else if len(providerInc) > len(text) && strings.HasPrefix(providerInc, text) {
+		// The stream reader can be ahead of the notification consumer. Persist
+		// the provider's complete increment before marking that prefix flushed,
+		// or the missing suffix is stripped from every later cumulative delta.
+		text = providerInc
+		a.mu.Lock()
+		a.reasoning[agentID] = outputSnapshot{text: text, messageID: messageID, segment: snapshot.segment}
+		a.mu.Unlock()
 	}
 	if strings.TrimSpace(text) == "" {
 		return

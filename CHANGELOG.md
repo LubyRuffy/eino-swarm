@@ -34,8 +34,10 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
   in the order they ran. Later thinking no longer folds back into the first
   thought after collapse, refresh or phone history. `message_id` still identifies
   the model output; `reasoning_segment` distinguishes incremental paragraphs
-  inside that output. Older unsegmented history and local-tool turns stay as
-  they were.
+  inside that output. A lagged notification consumer still stores the provider's
+  complete thought before the tool batch, and a retained worker keeps that
+  segment cursor across later manager checks. Older unsegmented history and
+  local-tool turns stay as they were.
 
 - The manager can cite earlier short tool results on its first graph write
   even after four newer results. Its instructions clarify how to record work

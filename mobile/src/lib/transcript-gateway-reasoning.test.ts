@@ -77,4 +77,14 @@ describe("phone hosted-tool thinking segments", () => {
     expect(rows.filter((row) => row.kind === "reasoning")).toHaveLength(1)
     expect(rows.find((row) => row.kind === "reasoning")).toMatchObject({ text: "Inspect more", streaming: true })
   })
+
+  it("replaces a later hosted-tool segment checkpoint without rewriting the first thought", () => {
+    const rows = fold([
+      ev({ kind: "reasoning", seq: 2, agent_id: "worker", message_id: "output", reasoning_segment: 0, text: "A" }),
+      cloud(3, "lookup-a", "started"),
+      ev({ kind: "reasoning", seq: 4, agent_id: "worker", message_id: "output", reasoning_segment: 1, text: "B" }),
+      ev({ kind: "reasoning", seq: 6, agent_id: "worker", turn_id: "check-2", message_id: "output", reasoning_segment: 1, text: "BC" }),
+    ])
+    expect(rows.filter((row) => row.kind === "reasoning").map((row) => [row.text, row.reasoningSegment])).toEqual([["A", 0], ["BC", 1]])
+  })
 })

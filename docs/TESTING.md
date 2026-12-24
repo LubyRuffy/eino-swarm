@@ -11525,7 +11525,11 @@ receipts persist once in the original turn. `internal/engine/gateway_reasoning_s
 drives a multi-batch hosted-tool Responses fixture and requires incremental
 `reasoning` rows with a shared `message_id` and distinct `reasoning_segment`
 values in causal order, including a late cumulative delta after the tool
-boundary. `frontend/src/lib/transcript-gateway-reasoning.test.ts` and
+boundary, a provider snapshot that ran ahead of the notification consumer,
+and a retained worker whose segmented output continues across a replaced
+manager accumulator. A later checkpoint of that same segment replaces the
+growing paragraph on PC and phone without rewriting the first thought.
+Deleting the conversation must release that cursor. `frontend/src/lib/transcript-gateway-reasoning.test.ts` and
 `mobile/src/lib/transcript-gateway-reasoning.test.ts` replay live, collapsed
 and stored history on PC and phone, and keep unsegmented legacy rows merged.
 `frontend/e2e/work-fold.spec.ts` expands a completed hosted-tool process and

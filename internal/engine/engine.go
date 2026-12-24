@@ -850,6 +850,7 @@ func (e *Engine) closeRuntime(threadID string) {
 	e.mu.Lock()
 	rt := e.runtimes[threadID]
 	delete(e.runtimes, threadID)
+	delete(e.accumulators, threadID)
 	e.mu.Unlock()
 	if rt != nil {
 		rt.close()

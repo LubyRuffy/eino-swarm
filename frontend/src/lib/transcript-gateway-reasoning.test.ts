@@ -96,6 +96,17 @@ describe("hosted-tool thinking segments", () => {
     expect(state.agents["reader-1"].blocks[0]).toMatchObject({ text: "Inspect more", streaming: true, seq: 2 })
   })
 
+  it("replaces a later hosted-tool segment checkpoint without rewriting the first thought", () => {
+    const state = fold([
+      event({ kind: "reasoning", seq: 2, agent_id: "reader-1", message_id: "output", reasoning_segment: 0, text: "A" }),
+      cloud(3, "lookup-a", "started"),
+      event({ kind: "reasoning", seq: 4, agent_id: "reader-1", message_id: "output", reasoning_segment: 1, text: "B" }),
+      event({ kind: "reasoning", seq: 6, agent_id: "reader-1", turn_id: "check-2", message_id: "output", reasoning_segment: 1, text: "BC" }),
+    ])
+    const thoughts = state.agents["reader-1"].blocks.filter((block) => block.kind === "reasoning")
+    expect(thoughts.map((block) => [block.text, block.reasoningSegment])).toEqual([["A", 0], ["BC", 1]])
+  })
+
   it("seals every thinking segment when that output is interrupted", () => {
     const state = fold([
       event({ kind: "reasoning", seq: 1, message_id: "output", reasoning_segment: 0, text: "Need the first lookup." }),

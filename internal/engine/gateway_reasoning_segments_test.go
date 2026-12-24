@@ -434,3 +434,174 @@ func TestHostedReasoningHelpersKeepOutputBoundaries(t *testing.T) {
 		t.Fatalf("a snapshot without a cumulative cursor was not flushed: %+v", seededEvents)
 	}
 }
+
+func reasoningThoughts(t *testing.T, events []store.Event) []store.Event {
+	t.Helper()
+	var thoughts []store.Event
+	for _, ev := range events {
+		if ev.Kind == KindReasoning {
+			thoughts = append(thoughts, ev)
+		}
+	}
+	return thoughts
+}
+
+// The stream reader can observe a hosted tool after it has consumed more
+// reasoning than the swarm notification consumer has delivered. Persisting
+// only the shorter buffered paragraph and then advancing the cursor to the
+// provider snapshot would drop the missing suffix from history forever.
+func TestHostedToolFlushKeepsTheProviderSuffixAheadOfTheConsumer(t *testing.T) {
+	e := newTestEngine(t)
+	th, err := e.CreateThread("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(turn); err != nil {
+		t.Fatal(err)
+	}
+	acc := newAccumulator(e, th.ID, turn.ID, 0)
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyGenerationStarted, AgentID: swarm.DefaultManagerID, MessageID: "output"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: swarm.DefaultManagerID, MessageID: "output", Text: "A"})
+	e.recordGatewayTool(th.ID, turn.ID, swarm.DefaultManagerID, provider.GatewayToolLifecycle{
+		RequestID: "req", CallID: "first", ToolName: "inventory_lookup", Status: "started",
+		ReasoningSoFar: "AB",
+	})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: swarm.DefaultManagerID, MessageID: "output", Text: "AB"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: swarm.DefaultManagerID, MessageID: "output", Text: "ABC"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyAgentMessage, AgentID: swarm.DefaultManagerID, MessageID: "output", Text: "Done."})
+	acc.flushAll()
+
+	events, err := e.store.ListTurnEvents(turn.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thoughts := reasoningThoughts(t, events)
+	if len(thoughts) != 2 || thoughts[0].Text != "AB" || thoughts[1].Text != "C" {
+		t.Fatalf("a lagged consumer lost the provider suffix: %+v", thoughts)
+	}
+	if thoughts[0].MessageID != "output" || thoughts[1].MessageID != "output" || thoughts[0].ReasoningSegment == thoughts[1].ReasoningSegment {
+		t.Fatalf("lagged hosted thinking lost generation or segment identity: %+v", thoughts)
+	}
+}
+
+// A retained worker can keep the same model output across manager checks.
+// Replacing the live accumulator must not rewind that output to segment 0,
+// or replay would fold the later paragraph back into the first thought.
+func TestRetainedWorkerKeepsHostedThinkingCursorAcrossManagerChecks(t *testing.T) {
+	e := newTestEngine(t)
+	th, err := e.CreateThread("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(first); err != nil {
+		t.Fatal(err)
+	}
+	acc := newAccumulator(e, th.ID, first.ID, 0)
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyGenerationStarted, AgentID: "worker", Role: "researcher", MessageID: "output"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "A"})
+	e.recordGatewayTool(th.ID, first.ID, "worker", provider.GatewayToolLifecycle{
+		RequestID: "req", CallID: "first", ToolName: "inventory_lookup", Status: "started",
+		ReasoningSoFar: "A",
+	})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "AB"})
+	acc.flushAll()
+
+	later := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(later); err != nil {
+		t.Fatal(err)
+	}
+	next := newAccumulator(e, th.ID, later.ID, 0)
+	next.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "ABC"})
+	next.flushAll()
+
+	firstEvents, err := e.store.ListTurnEvents(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	laterEvents, err := e.store.ListTurnEvents(later.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstThoughts := reasoningThoughts(t, firstEvents)
+	laterThoughts := reasoningThoughts(t, laterEvents)
+	if len(firstThoughts) != 2 || firstThoughts[0].Text != "A" || firstThoughts[1].Text != "B" {
+		t.Fatalf("the first check lost segmented worker thinking: %+v", firstThoughts)
+	}
+	// The later checkpoint is the growing paragraph of the current segment,
+	// not a new suffix: flushed stays at the last hosted-tool boundary so live
+	// deltas keep replacing that same block.
+	if len(laterThoughts) != 1 || laterThoughts[0].Text != "BC" || laterThoughts[0].MessageID != "output" || laterThoughts[0].ReasoningSegment != firstThoughts[1].ReasoningSegment {
+		t.Fatalf("a replaced accumulator rewound the continuing worker output: first=%+v later=%+v", firstThoughts, laterThoughts)
+	}
+}
+
+// Unsegmented worker thinking is still the cumulative paragraph. A later
+// manager check must keep replaying that full text, not only the new suffix.
+func TestRetainedWorkerUnsegmentedThinkingStillReplaysTheFullParagraph(t *testing.T) {
+	e := newTestEngine(t)
+	th, err := e.CreateThread("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(first); err != nil {
+		t.Fatal(err)
+	}
+	acc := newAccumulator(e, th.ID, first.ID, 0)
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyGenerationStarted, AgentID: "worker", Role: "researcher", MessageID: "output"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "Inspect the file."})
+	acc.flushAll()
+
+	later := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(later); err != nil {
+		t.Fatal(err)
+	}
+	next := newAccumulator(e, th.ID, later.ID, 0)
+	next.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: "worker", Role: "researcher", MessageID: "output", Text: "Inspect the file. Now more."})
+	next.flushAll()
+
+	laterEvents, err := e.store.ListTurnEvents(later.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thoughts := reasoningThoughts(t, laterEvents)
+	if len(thoughts) != 1 || thoughts[0].Text != "Inspect the file. Now more." || thoughts[0].ReasoningSegment != 0 {
+		t.Fatalf("unsegmented worker thinking lost the cumulative paragraph: %+v", thoughts)
+	}
+}
+
+func TestDeletedConversationReleasesHostedThinkingCursor(t *testing.T) {
+	e := newTestEngine(t)
+	th, err := e.CreateThread("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := &store.Turn{ThreadID: th.ID}
+	if err := e.Store().CreateTurn(turn); err != nil {
+		t.Fatal(err)
+	}
+	acc := newAccumulator(e, th.ID, turn.ID, 0)
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyGenerationStarted, AgentID: swarm.DefaultManagerID, MessageID: "output"})
+	acc.onNotify(swarm.Notification{Kind: swarm.NotifyReasoningDelta, AgentID: swarm.DefaultManagerID, MessageID: "output", Text: "Need the lookup."})
+	acc.flushAll()
+	next := newAccumulator(e, th.ID, turn.ID, 0)
+	e.unbindAccumulator(th.ID, acc)
+	if e.liveAccumulator(th.ID) != next {
+		t.Fatal("an older accumulator removed the successor binding")
+	}
+	e.unbindAccumulator(th.ID, nil)
+	if e.liveAccumulator(th.ID) != nil {
+		t.Fatal("runtime teardown kept the hosted-thinking cursor")
+	}
+	acc = newAccumulator(e, th.ID, turn.ID, 0)
+	if err := e.DeleteThread(th.ID); err != nil {
+		t.Fatal(err)
+	}
+	if e.liveAccumulator(th.ID) != nil {
+		t.Fatal("a deleted conversation kept its hosted-thinking cursor")
+	}
+	var missing *Engine
+	missing.unbindAccumulator("gone", acc)
+}
