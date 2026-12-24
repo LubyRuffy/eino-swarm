@@ -1156,12 +1156,14 @@ after four successful submissions with no other work, once the current batch
 finishes. Repeating the same interval during a check preserves the next
 check time already confirmed in that turn.
 
-An independent job keeps discoveries in its own conversation. Future checks
-use its earliest surviving findings conversation in the selected project.
-Each check has its own turn, Trace, and inbox read state. A quiet check keeps
-its run in history without adding unread findings. An unattended quiet check
-keeps earlier findings in place in Recents and archives a results conversation
-that has never had findings. A manually run empty check remains accessible.
+An independent job keeps its results in its own conversation. Future checks
+reuse the earliest unarchived conversation for this job in the selected
+project that has findings, a failed check, or a check in progress. Each check
+has its own turn, Trace, and inbox read state. A quiet check keeps its run
+in history without adding unread findings. An unattended quiet check preserves
+the conversation and its place in Recents when it has earlier findings or
+errors. A quiet-only conversation from an unattended check is archived.
+A manually run empty check remains accessible.
 
 Conversation lists mark these rows **Scheduled result** and show the schedule
 ID and source conversation when one exists. On desktop and Web, the schedule
@@ -1245,6 +1247,19 @@ that folder's complete contents. Each search checks whether the workspace
 directories have changed and waits for a fresh scan if needed. Files added
 or removed outside the app are reflected when you search again. Refresh,
 upload and delete also start a new scan.
+
+Open a saved DuckDB database (`.duckdb`, `.ddb` or `.db`) and use the table
+selector to switch between schemas and tables. Column types appear under
+the names, including for empty tables. Use the arrows below the grid to
+move through 50 rows at a time. The preview lists up to 1,000 stored tables,
+shows their first 64 columns and marks values longer than 512 characters
+with an ellipsis. Click a long value to expand its preview. The preview is
+read-only and excludes views.
+
+Desktop and Web read byte ranges on demand, so the usual 8 MiB preview
+limit does not apply. Use a complete, unencrypted database with changes
+checkpointed into the file. The preview does not load a separate write-ahead
+log. If a writer changes the database, finish saving and refresh the preview.
 
 Open a supported audio or video file and select **Play** to stream it. Use
 the playback controls to pause or seek. M4A opens in the audio player.
