@@ -64,6 +64,7 @@ type Engine struct {
 	followupReads    followupSnapshotReader
 
 	mu               sync.Mutex
+	accumulators     map[string]*accumulator
 	runtimes         map[string]*runtime
 	subs             map[string]map[int]*subscriber
 	nextSub          int
