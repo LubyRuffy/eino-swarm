@@ -2005,6 +2005,8 @@ CASES: tuple[Case, ...] = (
           ("EnableSideTools",), "SideHasNoTools", model="side-chat"),
     _case("side-chat-holds-main", "seeded: a side model call holds the main task's progress lock",
           ("HoldMainDuringModel",), "MainCanAdvanceWhileSideWaits", model="side-chat"),
+    _case("side-chat-discard-on-hide", "seeded: closing or switching conversations discards saved side-chat history",
+          ("DiscardOnHide",), "SavedHistorySurvivesHide", model="side-chat"),
     *(_case(name, "witness", witness=witness, model="side-chat") for name, witness in (
         ("side-chat-reach-main-progress", "NeverAnswerAcrossMainProgress"),
         ("side-chat-reach-follow-up", "NeverTwoSideAnswers"),

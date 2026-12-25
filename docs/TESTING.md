@@ -626,8 +626,9 @@ python3 tools/model_check.py --out "$PRIVATE_TLC_OUTPUT" $(python3 tools/model_c
 `models/sidechat/MobileSideChat.tla` checks phone request and link ownership,
 completed-history admission, reconnect without replay, data-generation
 boundaries, and authorization. Seeded guard removals and reachability cases
-exercise stale frames, cancellation, silent loss and retry. The existing
-desktop model checks task lifecycle isolation.
+exercise stale frames, cancellation, silent loss and retry. The desktop model
+keeps saved history across hide, navigation and reopen; `DiscardOnHide` is the
+seeded case that drops that history.
 
 ## External MCP tools (`F-176`, `C-041`)
 
