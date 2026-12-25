@@ -1,3 +1,4 @@
+import { instructionsZh } from "../../../frontend/src/lib/project-instructions"
 import { duckdbZh } from "../../../frontend/src/lib/messages-duckdb"
 import { translationFailureZh } from "../../../frontend/src/lib/translation-failure"
 import { verificationZh } from "../../../frontend/src/lib/answer-verification"
@@ -15,6 +16,7 @@ export const zh: Record<MessageKey, string> = {
   "workRecords.updatePC": "更新配对电脑后即可按回合写入图谱或使用语义补全。",
   ...pcWaitZh,
   ...verificationZh,
+  ...instructionsZh,
   ...translationFailureZh,
   ...scheduledResultZh,
   ...speechZh,
@@ -337,6 +339,7 @@ export const zh: Record<MessageKey, string> = {
   "thread.turnNav": "对话轮次导航",
   "thread.turnNoPreview": "暂无输入预览",
   "thread.jumpTurn": "跳到第 {n} 轮：{text}",
+  "thread.processDetails": "执行过程",
   "thread.loadWork": "思考与工具",
   "thread.moreWork": "加载更多步骤",
   "thread.hiddenHistory": "这一轮暂无可显示消息，点击“更早”查看历史。",

@@ -1,3 +1,4 @@
+import { instructionsEn } from "./project-instructions"
 import { duckdbEn } from "./messages-duckdb"
 import { translationFailureEn } from "./translation-failure"
 import { scheduledResultEn } from "./scheduled-result-notice"
@@ -8,6 +9,7 @@ import { imageGenerationEn } from "./messages-image-generation"
 import { modelSettingsEn } from "./messages-model-settings"
 import { backoffEn } from "./messages-backoff"
 import { scheduleAnswerSettingsEn } from "./messages-schedule-answer-settings"
+import { schedulePlanEn } from "./messages-schedule-plan"
 import { modelPolicyEn } from "./messages-model-policy"
 import { remoteLoginEn } from "./messages-remote-login"
 import { desktopAccountEn } from "./messages-desktop-account"
@@ -42,6 +44,7 @@ export const en = {
   ...mcpEN,
   ...backoffEn,
   ...scheduleAnswerSettingsEn,
+  ...instructionsEn,
   ...translationFailureEn,
   ...scheduledResultEn,
   ...desktopAccountEn,
@@ -307,6 +310,8 @@ export const en = {
   "sideChat.resize": "Resize side chat",
   "sideChat.model": "Side chat model",
   "sideChat.followModel": "Follow task model",
+  "sideChat.readOnly": "Read-only",
+  "sideChat.readOnlyHint": "Side chat only reads this task's context. It does not edit files, run commands, or interrupt the task.",
   "sideChat.questionTooLong": "This question is too long. Shorten it to send.",
   "sideChat.openUnavailable": "Select a conversation and finish any draft in side chat first.",
   "slash.side": "Open a temporary side chat about this task",
@@ -632,6 +637,7 @@ export const en = {
   "schedule.searchPlaceholder": "Search waits",
   "schedule.filter": "Wait status",
   "schedule.createOpen": "New task",
+  ...schedulePlanEn,
   "schedule.createDrawerTitle": "New",
   "schedule.createClose": "Close",
   "schedule.createExpand": "Expand",

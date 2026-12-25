@@ -8,6 +8,10 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Added
 
+- Project editors on desktop, Web and paired phones can review agent proposals
+  and restore previous instructions. Agent proposals require explicit approval.
+  Unversioned direct SQL overwrites are rejected.
+
 - Schedule list and detail responses expose the current result or wake
   conversation and indicate when execution is in progress.
 
@@ -45,6 +49,31 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
   complete thought before the tool batch, and a retained worker keeps that
   segment cursor across later manager checks. Older unsegmented history and
   local-tool turns stay as they were.
+
+- Side chat now reuses the main composer card shell without a top divider, aligns vertically with the main composer across FOFA and zwai themes, embeds selected quotes inside the card, honors the model-hiding policy, shows an explicit read-only indicator, and adapts its toolbar on a single row down to 260px.
+  Escape dismisses the read-only hint while keeping the panel, draft, quote
+  and history intact.
+- Replaced the clipped `focus-within` border ring on deep-linked settings rows
+  with a brief edge-to-edge wash when jumping to an anchor, and kept focused
+  settings inputs free of extra accent borders or outlines beyond the text
+  caret.
+
+- Removed auto right margins from the work-record graph toolbar scope selector
+  and replay status so wrapped toolbar controls stay consistently left-aligned
+  without leaving a wide gap on the first row.
+
+- Phone conversations now keep the final reply visible and collapse earlier
+  replies, thoughts and tool calls together when a turn ends. Tap the process
+  row to review the steps in order.
+
+- The work graph shows the full filename again when the pointer leaves
+  the panel and returns directly to the same node.
+
+- On macOS, slow CPU sampling now leaves time to save the engine response
+  in the local recovery journal before the window exits.
+
+- Windows keeps manual restart instructions visible when the message box
+  regains focus after a reload.
 
 - Standalone schedules reuse their surviving results conversation after a failed
   check, preserve their future scheduled `next_run_at` across manual Run now
@@ -255,6 +284,13 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
   so operators can correlate the two observations without task content.
 
 ### Changed
+
+- Desktop and Web open scheduled-task creation and editing in a dialog with
+  daily, weekday, weekly, monthly, interval and one-time plans. Editing a
+  prompt keeps the task name and next run. An existing custom Cron expression
+  stays editable, and the dialog retains the draft during saves and after a
+  refusal. Calendar plans and next-run times use the engine’s time zone when
+  available, and finished tasks show their destination.
 
 - Desktop and Web group file attachments and tool switches in the composer’s
   add menu. The tool pane fits smaller windows, and Tool settings waits for

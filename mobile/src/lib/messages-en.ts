@@ -1,3 +1,4 @@
+import { instructionsEn } from "../../../frontend/src/lib/project-instructions"
 import { duckdbEn } from "../../../frontend/src/lib/messages-duckdb"
 import { translationFailureEn } from "../../../frontend/src/lib/translation-failure"
 import { verificationEn } from "../../../frontend/src/lib/answer-verification"
@@ -13,6 +14,7 @@ export const en = {
   "workRecords.updatePC": "Update the paired PC to replay or enrich the graph.",
   ...pcWaitEn,
   ...verificationEn,
+  ...instructionsEn,
   ...translationFailureEn,
   ...scheduledResultEn,
   ...speechEn,
@@ -314,6 +316,7 @@ export const en = {
   "thread.turnNav": "Conversation turns",
   "thread.turnNoPreview": "No prompt preview",
   "thread.jumpTurn": "Jump to turn {n}: {text}",
+  "thread.processDetails": "Execution details",
   "thread.loadWork": "Thinking and tools",
   "thread.moreWork": "Load more steps",
   "thread.hiddenHistory": "No visible messages in this turn yet. Open earlier history.",

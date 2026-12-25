@@ -282,12 +282,10 @@ The [formal coverage index](FORMAL_COVERAGE.md) identifies the bounded protocol 
 
 ## C-038 Agent edits to the current project description
 
-- `project-description`：参数必须是仅含一个 `description` 字符串的对象；重复键、大小写变体及额外目标均拒绝。提供工具和提交时均排除自动目标、定时运行（含仅有运行 ID 的记录）、图谱回放和图片专用回合。提交成功后，先更新项目列表版本再返回成功；拒绝不触发版本变化。模型抽象有效参数与回合来源，不判断自然语言授权，也不保证进程崩溃后通知送达。
-- 状态 active。作用范围为项目全局描述及 PC 项目编辑，关联 `F-120`。
-- 入口为有人类请求的项目对话。manager 使用 `update_project_description` 提交完整新描述，保留与请求无关的说明。工具随当前项目绑定，无目标 ID 参数。独立会话、计划模式、自动目标续跑、定时运行、worker 和复盘不提供此写入口。描述与 Memory 和 Skills 分开保存。
-- SQLite 在一次条件更新中检查该回合仍在运行、对话仍属于同一项目且未进入计划模式，以及当前描述与该回合看到的一致。成功回执在写入后返回，并包含已保存的完整描述。本回合没有单独的读取工具。缺失或非法参数、过期快照、失去归属及存储错误返回失败回执。描述及更新时间之外的项目字段保持原值。
-- 新描述进入该项目后续回合的 manager 系统提示。PC 编辑窗口读取当前项目数据，保存时省略未改动的描述。
-- 实现 `internal/engine/project_description.go`、`internal/store/projects.go`。验证 `internal/engine/project_description_http_test.go`、`internal/store/projects_test.go`、`frontend/e2e/projects.spec.ts`。来源 GitHub Issue #148。
+- 状态 active，关联 F-120。项目内普通人类回合的 manager 可用 `update_project_description` 提交仅含一个 `description` 字符串的完整草稿。重复键、大小写变体、额外目标、独立会话、计划、自动目标、定时、图谱回放、图片回合和 worker 均无此权限。
+- 存储层检查来源、运行状态、项目归属、原文、版本和现有待审项。一次只保留一个草稿，提交成功通知侧栏并返回待审状态。空文本同样需要确认。用户在项目编辑页按版本和草稿 ID 确认或拒绝。仅确认才使建议生效，拒绝不影响原文。
+- 修改、采用和回滚在同一事务中保存旧版本、递增版本并清理过期待审项。回滚绑定当前版本和同项目历史版本。触发器拒绝缺少旧版记录或版本递增的直接更新。项目删除同时清理历史。已启动的回合沿用原快照。
+- `project-description` 模型验证参数、来源、归属、版本竞争、确认、历史保留及侧栏通知。模型抽象用户决定，不验证操作系统身份。实现和验证见 `internal/store/project_instructions.go`、`internal/engine/project_description_http_test.go`、`frontend/e2e/project-history.spec.ts` 和 `mobile/e2e/project-management.spec.ts`。
 
 ## C-037 Worker model binding survives recovery and never silently changes
 
@@ -521,7 +519,9 @@ The [formal coverage index](FORMAL_COVERAGE.md) identifies the bounded protocol 
 
 - 匿名转账号接管（`F-211`）：只对已保存匿名 PC，按规范化完整 Hub base endpoint（保留 path 边界）、完整 `host_pub` 和严格 `owner_user_id === session.user.id` 匹配在线本人 PC；不凭名称／短指纹、其他 Hub／账号、缺字段或歧义身份合并。刷新、前台恢复、桌面后登录上线均可触发；共享同账号／Host 签发 flight，账号签发与同身份 QR 兑换互斥。Connect 成功后先原子保存受管票据，保留行序、active、名称和最后会话；仅原选中 PC 先关旧再连新，authority 包含完整公钥、Hub、ticket、session、owner／Mobile／Host。API 失败不伪造成功；本地写失败保留新票据于有界内存并暂停旧票据，刷新只重试保存，进程重启后需明确重新选择 PC；传输失败保留已保存新票据正常重连。换账号／注销／忘记或重扫使迟到回包不能恢复旧记录；旧 opening/recover 在 authority 变化及 unmount 后关闭候选，旧 finally 不清新代次状态。退出删除已接管的受管记录，不复活已退休匿名票据。证据：`mobile/src/lib/gateway-link-upgrade.test.ts`、`mobile/src/lib/use-gateway-account.test.tsx`、`mobile/src/app.test.tsx`、`mobile/e2e/gateway-account.spec.ts`。
 
-- 手机过程展示（`F-220`、`F-222`、`F-230`）：主管／子 Agent／直连聊天的纯思考组直接显示各自默认收起的思考控件；含工具的组保留一级聚合，每条思考正文由自身控件独立管理。单项与多项都须显式打开思考正文。正文保留完整原文，同一身份的实时追加和完成不改变用户的开合选择；不同思考身份不共享状态，外层关闭卸载后重新打开按默认收起。含工具的一级活动摘要可以显示既有末行预览；纯思考组加入或移除工具时，同一已挂载思考的开合选择保持。手机直连的最新思考行在当前收起的控件内滚动，活动摘要优先显示进行中的工具，开启动效减少时使用静态预览；回答、停止、失败和历史回放使用常规思考折叠。证据：`mobile/src/components/thought.tsx`、`mobile/src/components/thread-blocks.tsx`、`mobile/src/components/thread-blocks-reasoning.test.tsx`、`mobile/e2e/reasoning-fold.spec.ts`、`mobile/e2e/phone-account-mode.spec.ts`；来源：Issue #118、#129。
+- 手机过程展示（`F-220`、`F-222`、`F-230`）：主管和直连聊天输出期间，以及子 Agent 详情中的纯思考组直接显示各自默认收起的思考控件；含工具的组保留一级聚合，每条思考正文由自身控件独立管理。单项与多项都须显式打开思考正文。正文保留完整原文，同一思考的实时追加和该条思考结束时保留用户的开合选择；不同思考身份不共享状态，外层关闭卸载后重新打开按默认收起。含工具的一级活动摘要可以显示既有末行预览；纯思考组加入或移除工具时，同一已挂载思考的开合选择保持。手机直连的最新思考行在当前收起的控件内滚动，活动摘要优先显示进行中的工具，开启动效减少时使用静态预览；回答、停止、失败和历史回放使用常规思考折叠。证据：`mobile/src/components/thought.tsx`、`mobile/src/components/thread-blocks.tsx`、`mobile/src/components/thread-blocks-reasoning.test.tsx`、`mobile/e2e/reasoning-fold.spec.ts`、`mobile/e2e/phone-account-mode.spec.ts`；来源：Issue #118、#129。
+
+- 手机主管回合以最新一次 `turn_end` 为界，直连以单条助手消息成功结束为界。没有可见回答时保留原有工具和错误展示。保留每轮最后一段可显示的回答，收起同轮的中间回答、思考、工具和延迟加载入口。仅有一条思考、一个工具组或一段延迟记录时复用其原控件。用户输入、操作卡、错误、通知、图片及结束后到达的其他消息保持可见。展开按原顺序查看，分页沿用该次结束事件的开合选择。实现与验证见 `mobile/src/lib/phone-process.ts`、`mobile/src/components/thread-process.test.tsx` 和 `mobile/e2e/reasoning-fold.spec.ts`。
 
 - 暂停目标的手机 send 保留 capped／blocked／idle 和连续预算，答完不启动目标下一轮；只有显式 `resume_goal` 按 `C-009` 恢复。协议操作名与载荷不变，UI 保留暂停投影和恢复操作。关联功能：`F-220`；证据：`internal/server/goal_pause_integration_test.go`、`internal/remote/rpc.go`；变更类型：Changed / Fixed。
 
