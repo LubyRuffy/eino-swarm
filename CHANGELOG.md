@@ -41,6 +41,9 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Fixed
 
+- C-038 now quotes `F-120` and records implementation evidence, so documentation
+  checks accept the project-description contract.
+
 - A deleted model provider id stays reserved until that deletion is saved, and
   a newly added row sends an empty API key, so Discover cannot reuse the
   previous endpoint's stored secret against a new URL.

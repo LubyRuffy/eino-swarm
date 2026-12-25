@@ -282,10 +282,10 @@ The [formal coverage index](FORMAL_COVERAGE.md) identifies the bounded protocol 
 
 ## C-038 Agent edits to the current project description
 
-- 状态 active，关联 F-120。项目内普通人类回合的 manager 可用 `update_project_description` 提交仅含一个 `description` 字符串的完整草稿。重复键、大小写变体、额外目标、独立会话、计划、自动目标、定时、图谱回放、图片回合和 worker 均无此权限。
+- 状态 active，关联 `F-120`。项目内普通人类回合的 manager 可用 `update_project_description` 提交仅含一个 `description` 字符串的完整草稿。重复键、大小写变体、额外目标、独立会话、计划、自动目标、定时、图谱回放、图片回合和 worker 均无此权限。
 - 存储层检查来源、运行状态、项目归属、原文、版本和现有待审项。一次只保留一个草稿，提交成功通知侧栏并返回待审状态。空文本同样需要确认。用户在项目编辑页按版本和草稿 ID 确认或拒绝。仅确认才使建议生效，拒绝不影响原文。
 - 修改、采用和回滚在同一事务中保存旧版本、递增版本并清理过期待审项。回滚绑定当前版本和同项目历史版本。触发器拒绝缺少旧版记录或版本递增的直接更新。项目删除同时清理历史。已启动的回合沿用原快照。
-- `project-description` 模型验证参数、来源、归属、版本竞争、确认、历史保留及侧栏通知。模型抽象用户决定，不验证操作系统身份。实现和验证见 `internal/store/project_instructions.go`、`internal/engine/project_description_http_test.go`、`frontend/e2e/project-history.spec.ts` 和 `mobile/e2e/project-management.spec.ts`。
+- `project-description` 模型验证参数、来源、归属、版本竞争、确认、历史保留及侧栏通知。模型抽象用户决定，不验证操作系统身份。实现 `internal/store/project_instructions.go`、`internal/engine/project_description.go`。验证 `internal/engine/project_description_http_test.go`、`frontend/e2e/project-history.spec.ts` 和 `mobile/e2e/project-management.spec.ts`。
 
 ## C-037 Worker model binding survives recovery and never silently changes
 
