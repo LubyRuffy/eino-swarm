@@ -41,6 +41,9 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 
 ### Fixed
 
+- The composer tools menu list now uses the app's thin scrollbar styling instead
+  of the unstyled native scrollbar.
+
 - Desktop, Web and paired phone conversations can generate several distinct
   images in one request. Each card keeps its own result across reconnection
   and engine recovery.
@@ -74,6 +77,7 @@ at [v0.1.0](https://github.com/LubyRuffy/eino-swarm/releases/tag/v0.1.0).
 - Side chat now reuses the main composer card shell without a top divider, aligns vertically with the main composer across FOFA and zwai themes, embeds selected quotes inside the card, honors the model-hiding policy, shows an explicit read-only indicator, and adapts its toolbar on a single row down to 260px.
   Escape dismisses the read-only hint while keeping the panel, draft, quote
   and history intact.
+
 - Replaced the clipped `focus-within` border ring on deep-linked settings rows
   with a brief edge-to-edge wash when jumping to an anchor, and kept focused
   settings inputs free of extra accent borders or outlines beyond the text
