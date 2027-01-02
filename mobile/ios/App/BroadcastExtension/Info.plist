@@ -13,10 +13,7 @@
     <dict>
         <key>NSExtensionPointIdentifier</key><string>com.apple.broadcast-services-upload</string>
         <key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).SampleHandler</string>
-        <key>NSExtensionAttributes</key>
-        <dict>
-            <key>RPBroadcastProcessMode</key><string>RPBroadcastProcessModeSampleBuffer</string>
-        </dict>
+        <key>RPBroadcastProcessMode</key><string>RPBroadcastProcessModeSampleBuffer</string>
     </dict>
 </dict>
 </plist>

@@ -450,7 +450,9 @@ Archive supplies `ZWAI_APP_PROFILE`, `ZWAI_SHARE_PROFILE` and
 `ZWAI_BROADCAST_PROFILE` to the corresponding Xcode targets. Check the
 embedded ShareExtension.appex and BroadcastExtension.appex, their matching
 build and version strings, and all three signed group entitlements before
-distribution.
+distribution. In the exported BroadcastExtension, verify that
+`NSExtension.RPBroadcastProcessMode` is `RPBroadcastProcessModeSampleBuffer`.
+Apple rejects a value nested inside `NSExtensionAttributes`.
 
 Use the documented existing signing and App Manager CLI; browser login is unnecessary.
 Set `IOS_RELEASE_CONFIG` or create `~/.zwai-swarm/ios-signing/release-config.json`

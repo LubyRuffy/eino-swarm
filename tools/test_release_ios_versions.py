@@ -1,6 +1,7 @@
 """TestFlight trains keep their marketing version across release batches."""
 import plistlib
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import release
@@ -37,6 +38,13 @@ class TestFlightVersionTests(unittest.TestCase):
         self.assertIn('ZWAI_BROADCAST_PROFILE=broadcast profile', args)
         self.assertFalse(any(a.startswith('PROVISIONING_PROFILE_SPECIFIER=') for a in args))
         self.assertEqual(ios.state['ios']['marketing_version'], '0.1.18')
+
+    def test_replaykit_reads_sample_buffer_mode_directly_from_extension(self):
+        root = Path(__file__).resolve().parents[1]
+        info = root / 'mobile/ios/App/BroadcastExtension/Info.plist'
+        extension = plistlib.loads(info.read_bytes())['NSExtension']
+        self.assertEqual(extension['NSExtensionPointIdentifier'], 'com.apple.broadcast-services-upload')
+        self.assertEqual(extension.get('RPBroadcastProcessMode'), 'RPBroadcastProcessModeSampleBuffer')
 
     def test_broadcast_extension_requires_a_distinct_profile(self):
         path = self.root / 'exportOptions.plist'
